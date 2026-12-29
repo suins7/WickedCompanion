@@ -21,6 +21,8 @@
 namespace nrfw {
 
 inline constexpr const wchar_t* kTrainerVersion = L"0.4.7";
+// 不息伴侣（非官方版）自己的版本号；kTrainerVersion 仍是所基于的官方版本。
+inline constexpr const wchar_t* kWickedMapEditionVersion = L"1.0";
 #ifndef NRFW_BUILD_GIT_SHA
 #define NRFW_BUILD_GIT_SHA ""
 #endif
@@ -39,11 +41,13 @@ inline constexpr bool kBuildIsDev = (NRFW_BUILD_IS_DEV != 0);
 #endif
 inline constexpr const char* kBuildStampUtf8 = NRFW_BUILD_STAMP_STR;
 inline constexpr const wchar_t* kMoonKnightVenompoolUpdaterOwner = moonknight_venompool::provenance::kAuthorDisplayW;
+// 不息伴侣（非官方版）自己的发布页：修改器本体的检测和更新只看这里。原作者的官方地址见 provenance，不变。
+inline constexpr const wchar_t* kWickedMapEditionReleaseUrl = L"https://github.com/suins7/WickedCompanion/releases/latest";
 inline constexpr const wchar_t* kDefaultConfigFileName = L"updater_config.json";
 inline constexpr const wchar_t* kZhVersionMetaFileName = L"nrfw_zh_version.json";
 
 enum class UpdateChannel : uint8_t {
-    Trainer = 0, // "探测修改器升级" (NRFW_OpenBeta_Trainer_v<version>.exe)
+    Trainer = 0, // "探测修改器升级" (WickedCompanion_v<version>_unofficial.exe)
     ZhPatch = 1, // "探测汉化包升级" (version.dll + runtime_patch_delta.json)
 };
 

@@ -13,7 +13,10 @@
 #include "demo_data.hpp"
 #include "finley_catalog.hpp"
 #include "il2cpp_resolver.hpp"
+#include "combat_assist.hpp"
 #include "instagib.hpp"
+#include "parry_guard.hpp"
+#include "perfect_gather.hpp"
 #include "item_catalog.hpp"
 #include "loadout_store.hpp"
 #include "moonknight_venompool_provenance.hpp"
@@ -39,6 +42,7 @@ static_assert(moonknight_venompool::provenance::VerifyMoonKnightVenompoolCompile
 #include <cstring>
 #include <cwchar>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -264,7 +268,6 @@ constexpr size_t kOffClockIsPaused             = 0x20;  // uint8_t
 constexpr size_t kOffGlobalsPlagueState        = 0xB38; // PlagueSystemState (0x10B)
 constexpr size_t kOffGlobalsRealmDifficulty    = 0xBA0; // uint8_t (0=Resolve, 1=Cinders, 2=Torment)
 constexpr size_t kOffGlobalsIgnoreTraitReqs    = 0xBA4; // uint8_t
-constexpr size_t kOffGlobalsLosslessFishing    = 0xBA5; // uint8_t
 constexpr size_t kOffGlobalsRareOnlyFishing    = 0xBA6; // uint8_t
 
 // Wave 2: PoiseComponent & HeroComponent extended offsets (Build 36880)
@@ -559,6 +562,7 @@ constexpr uint64_t kClassDiscoveredBit         = 0x8000000000000000ULL;
 
 constexpr size_t kOffSpecialStateFlags         = 0x00; // uint64_t
 constexpr uint64_t kSpecialStateInvincible     = 0x0000000000000010ULL;
+constexpr uint64_t kSpecialStateWeaponParry    = 0x0000000200000000ULL;
 
 constexpr size_t kOffAiTargetableReasons       = 0xB0; // uint16_t
 constexpr uint16_t kNonTargetableDebugBit      = 0x0008U;
@@ -840,6 +844,9 @@ struct ComponentIds {
     int32_t cerimWhisperInstanceData = -1;
     int32_t lootContainer = -1;
     int32_t respawnableEntity = -1;
+    int32_t action = -1;   // Quantum.ActionComponent (perfect gather/fishing)
+    int32_t aiController = -1; // Quantum.AiControllerComponent (auto parry/dodge)
+    int32_t projectile = -1;   // Quantum.ProjectileComponent (auto dodge)
     int32_t modifier = -1; // Quantum.ModifierComponent (#24 live 81-cap telemetry)
 
     void Reset() noexcept {
@@ -1949,9 +1956,9 @@ bool LoadRuntimeItemTables(
 // ============================================================================
 
 constexpr uint64_t kSimBridgeMagic   = 0x314E52545746524EULL; // "NRFWTRN1"
-constexpr uint32_t kSimBridgeVersion = 13u;
+constexpr uint32_t kSimBridgeVersion = 15u;
 #ifdef NRFW_COOP_SYNC_PROTO
-constexpr uint32_t kSimBridgeLayout  = 0x454C4754u; // "TGLE": v13 instagib recovery + coop sync
+constexpr uint32_t kSimBridgeLayout  = 0x494C4754u; // "TGLI": v15 melee parry guard + coop sync
 constexpr size_t   kSimBridgeCodeSz  = 0x3000;      // 12 KB RX code page (proto ASM + 9-site UpgradeRecovery table)
 constexpr size_t   kSimBridgeDataSz  = 0x1000;      // 4 KB RW mailbox page
 constexpr size_t   kSimBridgePageSz  = kSimBridgeCodeSz; // offset of RW mailbox from remoteBase
@@ -1961,7 +1968,7 @@ constexpr uint32_t kCoopSyncOpPing       = 1;
 constexpr uint32_t kCoopSyncOpSetToggles = 2;
 constexpr uint32_t kCoopSyncOpGiveItem   = 3;
 #else
-constexpr uint32_t kSimBridgeLayout  = 0x444C4754u; // "TGLD": v13 instagib recovery
+constexpr uint32_t kSimBridgeLayout  = 0x484C4754u; // "TGLH": v15 melee parry guard
 constexpr size_t   kSimBridgeCodeSz  = 0x2000;      // 8 KB RX code page
 constexpr size_t   kSimBridgeDataSz  = 0x1000;      // 4 KB RW mailbox page
 constexpr size_t   kSimBridgePageSz  = kSimBridgeCodeSz;
@@ -2513,6 +2520,8 @@ struct alignas(8) SimBridgeMailbox {
     uint64_t fnCleanseWorld;         // Quantum.RunnableAreaAPI::CleanseWorld(Frame*, MethodInfo*)
     uint64_t miCleanseWorld;         // matching MethodInfo*
     BridgeMultipliers multipliers;   // v12, non-compounding HeroComponent.ExpMultiplier + Stats._Stats_[0x81]
+    combat_assist::BridgeCombat combat; // v14, tick-stamped parry/dodge input for the local solo player
+    BridgeQolToggles parryGuard;     // v15, WeaponParry on the hero + CanParryDuringAttack window (same updater as qolToggles)
 #ifdef NRFW_COOP_SYNC_PROTO
     struct alignas(8) CoopSyncProto {
         uint32_t enabled;                // +0x00
@@ -2733,10 +2742,11 @@ struct X64Emit {
 };
 
 extern "C" const uint8_t NrfwToggleUpdate[], NrfwToggleUpdateEnd[];
-extern "C" const uint8_t NrfwQolToggleUpdate[], NrfwQolToggleUpdateEnd[];
+extern "C" const uint8_t NrfwQolToggleUpdate[], NrfwQolToggleUpdateEnd[], NrfwParryGuardUpdate[];
 extern "C" const uint8_t NrfwWeightlessUpdate[], NrfwWeightlessUpdateEnd[];
 extern "C" const uint8_t NrfwMultiplierUpdate[], NrfwMultiplierUpdateEnd[];
 extern "C" const uint8_t NrfwShortcutCheck[], NrfwShortcutCheckEnd[];
+extern "C" const uint8_t NrfwCombatUpdate[], NrfwCombatUpdateEnd[];
 #ifdef NRFW_COOP_SYNC_PROTO
 extern "C" const uint8_t NrfwCoopSyncProtoStart[], NrfwCoopSyncSelfTest[], NrfwCoopSyncSend[], NrfwCoopSyncRx[], NrfwCoopSyncProtoEnd[];
 #endif
@@ -2773,7 +2783,8 @@ struct UpgradeRecovery {
 };
 
 std::vector<uint8_t> BuildSimBridgeStub(const UpgradeRecovery& recovery = {},
-                                       const instagib::Site& damage = {}) {
+                                       const instagib::Site& damage = {},
+                                       const parry_guard::Site& parry = {}) {
     X64Emit e;
     X64Emit::Label lToggleUpdate, lQolToggleUpdate, lWeightlessUpdate, lMultiplierUpdate;
     X64Emit::Label lCheckCommand, lCheckQolToggle, lCheckWeightless, lCheckMultipliers, lShortcutCheck;
@@ -2781,6 +2792,9 @@ std::vector<uint8_t> BuildSimBridgeStub(const UpgradeRecovery& recovery = {},
     constexpr auto qolToggleOff = static_cast<uint32_t>(offsetof(SimBridgeMailbox, qolToggles));
     constexpr auto weightlessOff = static_cast<uint32_t>(offsetof(SimBridgeMailbox, weightless));
     constexpr auto multipliersOff = static_cast<uint32_t>(offsetof(SimBridgeMailbox, multipliers));
+    constexpr auto combatOff = static_cast<uint32_t>(offsetof(SimBridgeMailbox, combat));
+    constexpr auto parryGuardOff = static_cast<uint32_t>(offsetof(SimBridgeMailbox, parryGuard));
+    X64Emit::Label lCheckCombat, lCombatUpdate, lCheckParryGuard, lParryGuardUpdate;
     X64Emit::Label lTail, lSlow, lBail, lReleaseAndBail, lCheckGold, lCheckShortcut, lValidateShortcut, lCheckRecipe, lCheckRestock, lCheckUnlockCores, lCheckResolveAssets, lCheckLoadoutBatch, lCheckCleanseWorld, lUnknownOp;
     X64Emit::Label lErrCancelled, lErrInvalidEnt, lErrNotFound, lErrNotHeroItem, lErrGuid;
     X64Emit::Label lCountPos, lCountReady, lClampRarityMagic, lClampRarityWhite, lRarityOk;
@@ -2808,6 +2822,8 @@ std::vector<uint8_t> BuildSimBridgeStub(const UpgradeRecovery& recovery = {},
     e.EmitBytes({0x4C, 0x0B, 0x90}); e.Emit32(qolToggleOff);   // or  r10, [rax + qolToggleOff]
     e.EmitBytes({0x4C, 0x0B, 0x90}); e.Emit32(weightlessOff);  // or  r10, [rax + weightlessOff]
     e.EmitBytes({0x4C, 0x0B, 0x90}); e.Emit32(multipliersOff); // or  r10, [rax + multipliersOff]
+    e.EmitBytes({0x4C, 0x0B, 0x90}); e.Emit32(combatOff);      // or  r10, [rax + combatOff]
+    e.EmitBytes({0x4C, 0x0B, 0x90}); e.Emit32(parryGuardOff);  // or  r10, [rax + parryGuardOff]
     e.Jne8(lSlow);
     e.EmitBytes({0x80, 0x7A, static_cast<uint8_t>(kOffFrameVerified), 0x00});
     e.Jz8(lTail);
@@ -2873,9 +2889,21 @@ std::vector<uint8_t> BuildSimBridgeStub(const UpgradeRecovery& recovery = {},
     e.Bind(lCheckMultipliers);
     e.EmitBytes({0x48, 0x8D, 0x8B}); e.Emit32(multipliersOff);// rcx = &mailbox.multipliers
     e.EmitBytes({0x48, 0x83, 0x39, 0x00});                    // recheck under claim
-    e.Jz8(lCheckCommand);
+    e.Jz8(lCheckCombat);
     e.EmitBytes({0x48, 0x89, 0xFA});                          // rdx = live frame
     e.Emit8(0xE8); e.EmitRel32Ref(lMultiplierUpdate);
+    e.Bind(lCheckCombat);
+    e.EmitBytes({0x48, 0x8D, 0x8B}); e.Emit32(combatOff);     // rcx = &mailbox.combat
+    e.EmitBytes({0x48, 0x83, 0x39, 0x00});                    // recheck under claim
+    e.Jz8(lCheckParryGuard);
+    e.EmitBytes({0x48, 0x89, 0xFA});                          // rdx = live frame
+    e.Emit8(0xE8); e.EmitRel32Ref(lCombatUpdate);
+    e.Bind(lCheckParryGuard);
+    e.EmitBytes({0x48, 0x8D, 0x8B}); e.Emit32(parryGuardOff); // rcx = &mailbox.parryGuard
+    e.EmitBytes({0x48, 0x83, 0x39, 0x00});                    // recheck under claim
+    e.Jz8(lCheckCommand);
+    e.EmitBytes({0x48, 0x89, 0xFA});                          // rdx = live frame
+    e.Emit8(0xE8); e.EmitRel32Ref(lParryGuardUpdate);
     e.Bind(lCheckCommand);
     e.EmitBytes({0x80, 0x7F, static_cast<uint8_t>(kOffFrameVerified), 0x00});
     e.Jz(lReleaseAndBail);
@@ -3567,11 +3595,24 @@ std::vector<uint8_t> BuildSimBridgeStub(const UpgradeRecovery& recovery = {},
         e.code.insert(e.code.end(), NrfwQolToggleUpdate, NrfwMultiplierUpdateEnd);
         // .LinstagibSite follows the shared QoL code. No writable mailbox
         // input can redirect the one-byte correction or change its contents.
-        e.Emit64(damage.address);
-        e.Emit64(damage.writeSelf);
-        e.Emit64(damage.flushSelf);
-        e.code.insert(e.code.end(), damage.original.begin(), damage.original.end());
-        e.code.insert(e.code.end(), damage.enabled.begin(), damage.enabled.end());
+        // The updater reads the parry site at .LinstagibSite + 90.
+        const auto window = [&](const auto& site, size_t offset, size_t size) {
+            e.EmitBytes({static_cast<uint8_t>(site.original.size()), static_cast<uint8_t>(offset), static_cast<uint8_t>(size), 0, 0, 0, 0, 0});
+            e.Emit64(site.address);
+            e.Emit64(site.writeSelf);
+            e.Emit64(site.flushSelf);
+            e.code.insert(e.code.end(), site.original.begin(), site.original.end());
+            e.code.insert(e.code.end(), site.enabled.begin(), site.enabled.end());
+        };
+        static_assert(8 + 24 + 2 * sizeof(instagib::Window) == 90);
+        window(damage, instagib::kStoreOffset, 1);
+        window(parry, parry_guard::kProxyMask, parry_guard::kWriteSize);
+        lParryGuardUpdate.bound = qolBase + static_cast<size_t>(NrfwParryGuardUpdate - NrfwQolToggleUpdate);
+        for (size_t pos : lParryGuardUpdate.fixups) {
+            const int32_t rel = static_cast<int32_t>(lParryGuardUpdate.bound) - static_cast<int32_t>(pos + 4);
+            std::memcpy(e.code.data() + pos, &rel, 4);
+        }
+        lParryGuardUpdate.fixups.clear();
         lWeightlessUpdate.bound = qolBase + offWeightless;
         for (size_t pos : lWeightlessUpdate.fixups) {
             const int32_t rel = static_cast<int32_t>(lWeightlessUpdate.bound) - static_cast<int32_t>(pos + 4);
@@ -3587,6 +3628,8 @@ std::vector<uint8_t> BuildSimBridgeStub(const UpgradeRecovery& recovery = {},
     }
     e.Bind(lShortcutCheck);
     e.code.insert(e.code.end(), NrfwShortcutCheck, NrfwShortcutCheckEnd);
+    e.Bind(lCombatUpdate);
+    e.code.insert(e.code.end(), NrfwCombatUpdate, NrfwCombatUpdateEnd);
 #ifdef NRFW_COOP_SYNC_PROTO
     {
         const size_t base = e.code.size();
@@ -4698,6 +4741,118 @@ struct TrainerCommand {
     ShortcutAction shortcutAction = ShortcutAction::Open;
 };
 
+// 自动弹反、自动闪避的判断线程（不息伴侣新增）。
+// 主循环一轮可能要几十毫秒，来不及反应快攻击，所以单独用一个约 5 毫秒一次的线程。
+// 它只在主循环刚确认过“离线单人、本人主角”之后的 2 秒内工作；每次读写都在锁里，
+// 主循环在换场景、卸载、断开之前先 Disable()，返回后这个线程不会再碰游戏。
+class CombatRunner {
+public:
+    using Log = std::function<void(const combat_assist::Assist::Event&)>;
+    CombatRunner(const ProcessMemory& proc, Log log) : mem_{proc}, log_(std::move(log)) {}
+    ~CombatRunner() {
+        Disable();
+        if (thread_) {
+            SetEvent(stop_);
+            WaitForSingleObject(thread_, INFINITE);
+            CloseHandle(thread_);
+        }
+        for (HANDLE h : {stop_, wake_, timer_}) if (h) CloseHandle(h);
+    }
+    CombatRunner(const CombatRunner&) = delete;
+    CombatRunner& operator=(const CombatRunner&) = delete;
+
+    void Update(const combat_assist::Context& c) {
+        bool start = false;
+        {
+            SrwExclusiveLock guard(lock_);
+            if (!c.Active()) { DisableLocked(); return; }
+            if (ctx_.mailbox && (ctx_.mailbox != c.mailbox || ctx_.game != c.game || !(ctx_.hero == c.hero))) DisableLocked();
+            start = !ctx_.Active();
+            ctx_ = c;
+            leaseUntil_ = GetTickCount64() + kLeaseMs;
+            enabled_.store(true);
+        }
+        if (threaded && !thread_) Launch();
+        if (start && wake_) SetEvent(wake_);
+    }
+
+    void Disable() {
+        if (!enabled_.load()) return;
+        SrwExclusiveLock guard(lock_);
+        DisableLocked();
+    }
+
+    bool Enabled() const noexcept { return enabled_.load(); }
+
+    // 判断一次；线程和测试都走这里。返回是否还在工作。
+    bool StepOnce() {
+        combat_assist::Assist::Event e;
+        {
+            SrwExclusiveLock guard(lock_);
+            if (!ctx_.Active()) return false;
+            if (GetTickCount64() > leaseUntil_) { DisableLocked(); return false; }
+            assist_.Step(mem_, ctx_, &e);
+        }
+        if (e.kind != combat_assist::Assist::Event::None && log_) log_(e);
+        return true;
+    }
+
+    bool threaded = true; // 测试里关掉，改成手动 StepOnce
+
+private:
+    static constexpr ULONGLONG kLeaseMs = 2000;
+    struct Mem final : combat_assist::Memory {
+        const ProcessMemory& proc;
+        explicit Mem(const ProcessMemory& p) : proc(p) {}
+        bool Read(uintptr_t a, void* out, size_t n) const override { return proc.ReadBytes(a, out, n); }
+        bool Write(uintptr_t a, const void* data, size_t n) const override { return proc.WriteBytes(a, data, n); }
+    };
+
+    void DisableLocked() {
+        if (ctx_.mailbox) combat_assist::Assist::Release(mem_, ctx_.mailbox);
+        ctx_ = {};
+        assist_.Reset();
+        enabled_.store(false);
+    }
+
+    void Launch() {
+        if (!stop_) stop_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!wake_) wake_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        // 普通等待的精度约 15 毫秒，用高精度定时器（Win10 1803 起）；没有就退回普通等待。
+        if (!timer_) timer_ = CreateWaitableTimerExW(nullptr, nullptr, 0x00000002 /* HIGH_RESOLUTION */, TIMER_ALL_ACCESS);
+        if (!stop_ || !wake_) return;
+        thread_ = CreateThread(nullptr, 0, [](LPVOID self) -> DWORD { static_cast<CombatRunner*>(self)->Loop(); return 0; }, this, 0, nullptr);
+        if (thread_) SetThreadPriority(thread_, THREAD_PRIORITY_ABOVE_NORMAL);
+    }
+
+    void Loop() {
+        for (;;) {
+            bool active = false;
+            try { active = StepOnce(); } catch (...) { Disable(); } // 异常不能越过线程边界
+            if (!active) {
+                const HANDLE idle[] = {stop_, wake_};
+                if (WaitForMultipleObjects(2, idle, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) return;
+                continue;
+            }
+            LARGE_INTEGER due;
+            due.QuadPart = -50000; // 5 毫秒
+            if (timer_ && SetWaitableTimer(timer_, &due, 0, nullptr, nullptr, FALSE)) {
+                const HANDLE busy[] = {stop_, timer_};
+                if (WaitForMultipleObjects(2, busy, FALSE, 50) == WAIT_OBJECT_0) return;
+            } else if (WaitForSingleObject(stop_, 5) == WAIT_OBJECT_0) return;
+        }
+    }
+
+    Mem mem_;
+    Log log_;
+    SRWLOCK lock_ = SRWLOCK_INIT;
+    combat_assist::Context ctx_;
+    combat_assist::Assist assist_;
+    ULONGLONG leaseUntil_ = 0;
+    std::atomic<bool> enabled_{false};
+    HANDLE thread_ = nullptr, stop_ = nullptr, wake_ = nullptr, timer_ = nullptr;
+};
+
 struct TrainerEngine::Impl {
     mutable SRWLOCK snapshotLock = SRWLOCK_INIT;
     mutable CONDITION_VARIABLE snapshotCv = CONDITION_VARIABLE_INIT;
@@ -4776,8 +4931,10 @@ struct TrainerEngine::Impl {
     std::atomic<bool> qolIgnoreTraitReqs{false};
     std::atomic<bool> qolKeepItemsOnDeath{false};
     std::atomic<bool> qolForceTornDrops{false};
-    std::atomic<bool> qolLosslessFishing{false};
     std::atomic<bool> qolRareOnlyFishing{false};
+    std::atomic<bool> qolPerfectGather{false};
+    std::atomic<bool> qolAutoParry{false};
+    std::atomic<bool> qolAutoDodge{false};
     std::atomic<bool> qolInstagib{false};
     std::atomic<bool> qolWeightless{false};
     std::atomic<bool> qolSpeedMultEnabled{false};
@@ -4861,8 +5018,17 @@ struct TrainerEngine::Impl {
         uintptr_t endAddr = 0;
         int64_t origStart = 0;
         int64_t origEnd = 0;
+        int64_t setStart = 0; // 我们最后写进去的开始时间，用来确认资产没有被重新载入
     };
     std::vector<ParryPatchTarget> parryTargets;
+    struct ParryValueTarget { uintptr_t addr = 0; int64_t orig = 0, full = 0; }; // 角度和两个冷却时间
+    std::vector<ParryValueTarget> parryValues;
+    bool parryGuardOn = false;
+    bool parryAppliedFull = false; // 弹反动作全程、任何方向都有效
+    static constexpr int64_t kParryFullEnd = 4 * 65536LL, kParryFullAngle = 360 * 65536LL;
+    // 每次弹反都能做出动作：游戏在被打中后 0.35 秒内不让按弹反。留 0.05 秒，用来看出“刚被打中”。
+    static constexpr int64_t kParryHitCooldown = 3277;
+    int32_t offParryAngle = 0, offParryCooldown = 0, offParryHitCooldown = 0;
     bool parryTargetsResolved = false;
     float parryAppliedMult = 1.0f;
     ULONGLONG lastParryResolveAttemptMs = 0;
@@ -4885,10 +5051,12 @@ struct TrainerEngine::Impl {
         uintptr_t predGlobals = 0;
     };
     GlobalsByteBackup bakIgnoreTraitReqs{};
-    GlobalsByteBackup bakLosslessFishing{};
     GlobalsByteBackup bakRareOnlyFishing{};
     QolToggleBinding qolToggleBinding{};
     uint32_t publishedQolToggles = 0;
+    QolToggleBinding parryGuardBinding{};
+    uint32_t publishedParryGuard = 0;
+    bool parryGuardWarned = false;
     WeightlessBinding weightlessBinding{};
     uint32_t publishedWeightless = 0;
     MultiplierBinding multipliersBinding{};
@@ -5332,10 +5500,10 @@ struct TrainerEngine::Impl {
             line(buf);
             const auto& q = snap.qol;
             std::snprintf(buf, sizeof(buf),
-                          "QoL: poise=%d ignoreItem=%d ignoreTrait=%d keepItems=%d tornDrops=%d losslessFish=%d rareFish=%d instagib=%d weightless=%d speed=%d(%.2fx) noFall=%d parry=%.2fx",
+                          "QoL: poise=%d ignoreItem=%d ignoreTrait=%d keepItems=%d tornDrops=%d rareFish=%d perfectGather=%d autoParry=%d autoDodge=%d instagib=%d weightless=%d speed=%d(%.2fx) noFall=%d parry=%.2fx",
                           q.infinitePoise ? 1 : 0, q.ignoreItemReqs ? 1 : 0, q.ignoreTraitReqs ? 1 : 0,
-                          q.keepItemsOnDeath ? 1 : 0, q.forceTornDrops ? 1 : 0, q.losslessFishing ? 1 : 0,
-                          q.rareOnlyFishing ? 1 : 0, q.instagib ? 1 : 0, q.weightless ? 1 : 0,
+                          q.keepItemsOnDeath ? 1 : 0, q.forceTornDrops ? 1 : 0,
+                          q.rareOnlyFishing ? 1 : 0, q.perfectGather ? 1 : 0, q.autoParry ? 1 : 0, q.autoDodge ? 1 : 0, q.instagib ? 1 : 0, q.weightless ? 1 : 0,
                           q.speedMultEnabled ? 1 : 0, q.speedMultiplier,
                           q.noFallDamage ? 1 : 0, q.parryWindowMultiplier);
             line(buf);
@@ -5432,6 +5600,15 @@ struct TrainerEngine::Impl {
     HANDLE wakeEvent = nullptr;
 
     ProcessMemory proc;
+    // 必须在 proc 之后声明：析构时先停线程，再关进程句柄。
+    CombatRunner combat{proc, [this](const combat_assist::Assist::Event& e) {
+        using Kind = combat_assist::Assist::Event;
+        wchar_t text[160];
+        std::swprintf(text, std::size(text), L"%ls %lld hits in %.2fs, %.1fm away",
+                      e.kind == Kind::Parry ? L"AutoParry: action" : e.kind == Kind::DodgeShot ? L"AutoDodge: shot action" : L"AutoDodge: projectile",
+                      static_cast<long long>(e.id), e.in, e.distance);
+        AppendDiag("COMBAT", "INFO", text);
+    }};
     ModuleInfo gameAssembly{};
     Il2CppResolver il2cpp;
 
@@ -5462,6 +5639,7 @@ struct TrainerEngine::Impl {
     struct SimBridgeTargets {
         UpgradeRecovery recovery{};
         instagib::Site instagibSite{};
+        parry_guard::Site parrySite{};
         uintptr_t cmdSysClass = 0;
         uintptr_t invApiClass = 0;
         uintptr_t assetOptClass = 0;
@@ -5684,8 +5862,10 @@ struct TrainerEngine::Impl {
             (patch.ignoreTraitReqs.value_or(false) && !q.ignoreTraitReqsAvailable) ||
             (patch.keepItemsOnDeath.value_or(false) && !q.keepItemsOnDeathAvailable) ||
             (patch.forceTornDrops.value_or(false) && !q.forceTornDropsAvailable) ||
-            (patch.losslessFishing.value_or(false) && !q.losslessFishingAvailable) ||
             (patch.rareOnlyFishing.value_or(false) && !q.rareOnlyFishingAvailable) ||
+            (patch.perfectGather.value_or(false) && !q.perfectGatherAvailable) ||
+            (patch.autoParry.value_or(false) && !q.autoParryAvailable) ||
+            (patch.autoDodge.value_or(false) && !q.autoDodgeAvailable) ||
             (patch.instagib.value_or(false) && !q.instagibAvailable) ||
             (patch.weightless.value_or(false) && !q.weightlessAvailable) ||
             (patch.noFallDamage.value_or(false) && !q.noFallDamageAvailable) ||
@@ -5703,8 +5883,10 @@ struct TrainerEngine::Impl {
         set(qolIgnoreTraitReqs, patch.ignoreTraitReqs);
         set(qolKeepItemsOnDeath, patch.keepItemsOnDeath);
         set(qolForceTornDrops, patch.forceTornDrops);
-        set(qolLosslessFishing, patch.losslessFishing);
         set(qolRareOnlyFishing, patch.rareOnlyFishing);
+        set(qolPerfectGather, patch.perfectGather);
+        set(qolAutoParry, patch.autoParry);
+        set(qolAutoDodge, patch.autoDodge);
         set(qolInstagib, patch.instagib);
         set(qolWeightless, patch.weightless);
         set(qolNoFallDamage, patch.noFallDamage);
@@ -5739,8 +5921,10 @@ struct TrainerEngine::Impl {
         q.ignoreTraitReqs = qolIgnoreTraitReqs.load();
         q.keepItemsOnDeath = qolKeepItemsOnDeath.load();
         q.forceTornDrops = qolForceTornDrops.load();
-        q.losslessFishing = qolLosslessFishing.load();
         q.rareOnlyFishing = qolRareOnlyFishing.load();
+        q.perfectGather = qolPerfectGather.load();
+        q.autoParry = qolAutoParry.load();
+        q.autoDodge = qolAutoDodge.load();
         q.instagib = qolInstagib.load();
         q.weightless = qolWeightless.load();
         q.noFallDamage = qolNoFallDamage.load();
@@ -5766,7 +5950,7 @@ struct TrainerEngine::Impl {
         }
         if (patch.freeUpgrades && revision != realmRevision) {
             AppendDiag("INPUT", "WARN", L"SetToggles(freeUpgrades) rejected: requires solo realm");
-            PublishActionFeedback(false, Tr(L"F7 会修改全局费用，仅限单人王国", L"F7 changes global costs. Solo realms only."));
+            PublishActionFeedback(false, Tr(L"免费升级会修改全局费用，仅限单人王国", L"Free upgrades change global costs. Solo realms only."));
             return false;
         }
         if (!patch.lockHp && !patch.lockStamina && !patch.infiniteFocus && !patch.invincible &&
@@ -5886,14 +6070,15 @@ struct TrainerEngine::Impl {
         return lockHp.load() || lockStamina.load() || infiniteFocus.load() ||
                invincible.load() || invisible.load() || infiniteDurability.load() ||
                qolInfinitePoise.load() || qolIgnoreItemReqs.load() || qolIgnoreTraitReqs.load() ||
-               qolKeepItemsOnDeath.load() || qolForceTornDrops.load() || qolLosslessFishing.load() ||
-               qolRareOnlyFishing.load() || qolInstagib.load() ||
+               qolKeepItemsOnDeath.load() || qolForceTornDrops.load() ||
+               qolRareOnlyFishing.load() || qolPerfectGather.load() || qolInstagib.load() ||
+               qolAutoParry.load() || qolAutoDodge.load() || combat.Enabled() ||
                qolWeightless.load() || publishedWeightless != 0 ||
                qolParryWindowMult.load() > 1.005f || parryAppliedMult > 1.005f ||
                qolGatherDropMult.load() > 1 || gatherLootAppliedMult > 1 || !scaledPickupItems.empty() || !rolledWhileScaledPickups.empty() ||
                qolExpMult.load() > 1.0f || qolInsightMult.load() > 1.0f || publishedMultipliers != 0 ||
-               bakIgnoreTraitReqs.saved || bakLosslessFishing.saved || bakRareOnlyFishing.saved ||
-               publishedQolToggles != 0 || toggleRequestPublished;
+               bakIgnoreTraitReqs.saved || bakRareOnlyFishing.saved ||
+               publishedQolToggles != 0 || publishedParryGuard != 0 || parryAppliedFull || toggleRequestPublished;
     }
 
     static std::wstring FormatHexW(uint64_t v) {
@@ -5984,8 +6169,10 @@ struct TrainerEngine::Impl {
         qolIgnoreTraitReqs = q.ignoreTraitReqs;
         qolKeepItemsOnDeath = q.keepItemsOnDeath;
         qolForceTornDrops = q.forceTornDrops;
-        qolLosslessFishing = q.losslessFishing;
         qolRareOnlyFishing = q.rareOnlyFishing;
+        qolPerfectGather = q.perfectGather;
+        qolAutoParry = q.autoParry;
+        qolAutoDodge = q.autoDodge;
         qolInstagib = q.instagib;
         qolWeightless = q.weightless;
         qolNoFallDamage = q.noFallDamage;
@@ -6042,6 +6229,7 @@ struct TrainerEngine::Impl {
                    L", quantum=" + FormatHexW(identity.quantum) +
                    L", game=" + FormatHexW(identity.game) +
                    L", transport=" + FormatHexW(identity.transport) + L")");
+        combat.Disable(); // 换场景、换角色、换模式：先停下自动弹反和闪避
         // Close admission before releasing the previous world. A producer that
         // races this block either gets drained or fails the revision check.
         bool preservingSoloHeroRebind = false;
@@ -6054,8 +6242,9 @@ struct TrainerEngine::Impl {
             costRequest.store(CostRequest::None);
             const bool togglesOn = RequestedControls() != 0 ||
                 qolInfinitePoise || qolIgnoreItemReqs || qolIgnoreTraitReqs ||
-                qolKeepItemsOnDeath || qolForceTornDrops || qolLosslessFishing ||
-                qolRareOnlyFishing || qolInstagib || qolWeightless ||
+                qolKeepItemsOnDeath || qolForceTornDrops ||
+                qolRareOnlyFishing || qolPerfectGather || qolInstagib || qolWeightless ||
+                qolAutoParry || qolAutoDodge ||
                 qolNoFallDamage || qolSpeedMultEnabled || qolParryWindowMult.load() > 1.005f ||
                 qolGatherDropMult.load() > 1 || qolExpMult.load() > 1.0f || qolInsightMult.load() > 1.0f;
             const bool automatic = mode == AccessMode::Default && activeAccessMode == mode &&
@@ -6184,17 +6373,19 @@ struct TrainerEngine::Impl {
             ClearGatherLootCache();
         }
         RestoreGlobalsByteToggle(kOffGlobalsIgnoreTraitReqs, bakIgnoreTraitReqs);
-        RestoreGlobalsByteToggle(kOffGlobalsLosslessFishing, bakLosslessFishing);
         RestoreGlobalsByteToggle(kOffGlobalsRareOnlyFishing, bakRareOnlyFishing);
         if (simBridgeInstalled) {
             ReleaseToggleRequest();
             ReleaseQolToggleRequest();
+            ReleaseParryGuard();
             ReleaseWeightlessRequest();
             ReleaseMultipliersRequest();
             UninstallSimBridge();
         }
         qolToggleBinding = {};
         publishedQolToggles = 0;
+        parryGuardBinding = {};
+        publishedParryGuard = 0;
         weightlessBinding = {};
         publishedWeightless = 0;
         multipliersBinding = {};
@@ -6253,6 +6444,7 @@ struct TrainerEngine::Impl {
     }
 
     void ResetSessionState() {
+        combat.Disable();
         TransitionTo({}, WorldAccess::Unavailable);
         upgradeGuard.Close();
         upgrades = {};
@@ -6274,10 +6466,11 @@ struct TrainerEngine::Impl {
         compIds.Reset();
         runtimeResolved = false;
         bakIgnoreTraitReqs = {};
-        bakLosslessFishing = {};
         bakRareOnlyFishing = {};
         qolToggleBinding = {};
         publishedQolToggles = 0;
+        parryGuardBinding = {};
+        publishedParryGuard = 0;
         weightlessBinding = {};
         publishedWeightless = 0;
         multipliersBinding = {};
@@ -6468,6 +6661,9 @@ struct TrainerEngine::Impl {
             compIds.lootContainer      = LookupComponentId(idMap, "LootContainerComponent");
             compIds.respawnableEntity  = LookupComponentId(idMap, "RespawnableEntityComponent");
             compIds.modifier           = LookupComponentId(idMap, "ModifierComponent");
+            compIds.action             = LookupComponentId(idMap, "ActionComponent");
+            compIds.aiController       = LookupComponentId(idMap, "AiControllerComponent");
+            compIds.projectile         = LookupComponentId(idMap, "ProjectileComponent");
 
             if (!compIds.AllCoreValid()) {
                 lastResolveStage = RuntimeResolveStage::ComponentIdsMap;
@@ -6840,6 +7036,9 @@ struct TrainerEngine::Impl {
             if (il2cpp.GetFieldOffset(proc, parryCls, "TimelineData", off, true) && off >= 0x10 && off < 0x400) {
                 offParryTimelineData = off;
             }
+            if (il2cpp.GetFieldOffset(proc, parryCls, "ParryAngle", off, true) && off >= 0x10 && off < 0x400) {
+                offParryAngle = off;
+            }
         }
         if (uintptr_t tlCls = findQClass("TimelineData")) {
             if (il2cpp.GetFieldOffset(proc, tlCls, "Sections", off, true) && off >= 0x10 && off < 0x200) {
@@ -6863,6 +7062,12 @@ struct TrainerEngine::Impl {
             }
             if (il2cpp.GetFieldOffset(proc, plgCls, "ParryWindowEnd", off, true) && off >= 0x10 && off < 0x200) {
                 offParryPluginEnd = off;
+            }
+            if (il2cpp.GetFieldOffset(proc, plgCls, "CooldownAfterParry", off, true) && off >= 0x10 && off < 0x200) {
+                offParryCooldown = off;
+            }
+            if (il2cpp.GetFieldOffset(proc, plgCls, "CooldownAfterDamage", off, true) && off >= 0x10 && off < 0x200) {
+                offParryHitCooldown = off;
             }
         }
         parryFieldOffsetsResolved = true;
@@ -7402,6 +7607,7 @@ struct TrainerEngine::Impl {
             // Another window could have taken it over in the meantime.
             return !OtherOwnerIsLive(owner) &&
                    !OtherOwnerIsLive(mb.qolToggles.binding) &&
+                   !OtherOwnerIsLive(mb.parryGuard.binding) &&
                    !OtherOwnerIsLive(mb.weightless.binding) &&
                    !OtherOwnerIsLive(mb.multipliers.binding);
         }
@@ -7490,11 +7696,17 @@ struct TrainerEngine::Impl {
                 ? instagib::Resolve(proc, il2cpp, gameAssembly,
                     simTargets.recovery.writeSelf, simTargets.recovery.flushSelf)
                 : instagib::Site{};
+            simTargets.parrySite = simTargets.recovery.profile
+                ? parry_guard::Resolve(proc, il2cpp, gameAssembly,
+                    simTargets.recovery.writeSelf, simTargets.recovery.flushSelf)
+                : parry_guard::Site{};
         }
         toggleBinding = {};
         toggleRequestPublished = false;
         qolToggleBinding = {};
         publishedQolToggles = 0;
+        parryGuardBinding = {};
+        publishedParryGuard = 0;
         weightlessBinding = {};
         publishedWeightless = 0;
         multipliersBinding = {};
@@ -7537,6 +7749,8 @@ struct TrainerEngine::Impl {
             tryProbe(0x2000u, 10u, kSimBridgeVersion, 0u);
             tryProbe(0x3000u, 12u, 12u, 0x434C4754u);
             tryProbe(0x3000u, 13u, 13u, 0x454C4754u);
+            tryProbe(0x3000u, 14u, 14u, 0x474C4754u);
+            tryProbe(0x3000u, 15u, 15u, 0x494C4754u);
             if (!matched || old.inHookCount != 0) {
                 SetBridgeDiag(matched ? (L"InstallBridge: old bridge busy inHookCount=" + std::to_wstring(old.inHookCount))
                                       : L"InstallBridge: unknown vtable hook (magic/origUpdate mismatch)");
@@ -7549,7 +7763,8 @@ struct TrainerEngine::Impl {
                                 (old.stubVersion == 10 && (old.layoutTag == 0x374C4754u || old.layoutTag == 0x384C4754u)) ||
                                 (old.stubVersion == 11 && (old.layoutTag == 0x394C4754u || old.layoutTag == 0x414C4754u)) ||
                                 (old.stubVersion == 12 && (old.layoutTag == 0x424C4754u || old.layoutTag == 0x434C4754u)) ||
-                                (old.stubVersion == 13 && (old.layoutTag == 0x444C4754u || old.layoutTag == 0x454C4754u));
+                                (old.stubVersion == 13 && (old.layoutTag == 0x444C4754u || old.layoutTag == 0x454C4754u)) ||
+                                (old.stubVersion == 14 && (old.layoutTag == 0x464C4754u || old.layoutTag == 0x474C4754u));
             if (!current && !legacy) {
                 SetBridgeDiag(L"InstallBridge: rejected unknown stubVersion=" + std::to_wstring(old.stubVersion) +
                               L" layoutTag=" + std::to_wstring(old.layoutTag));
@@ -7571,12 +7786,14 @@ struct TrainerEngine::Impl {
                 }
             }
             const bool hasQolBinding = hasQolBlock && oldQol.binding.window != 0;
+            const bool hasGuardBinding = old.stubVersion >= 15 && old.parryGuard.binding.window != 0;
             const bool hasWeightlessBinding = old.stubVersion >= 11 &&
                                               old.weightless.binding.window != 0;
             const bool hasMultipliersBinding = old.stubVersion >= 12 &&
                                                old.multipliers.binding.window != 0;
             if ((hasToggleBinding && OtherOwnerIsLive(old.toggles.binding)) ||
                 (hasQolBinding && OtherOwnerIsLive(oldQol.binding)) ||
+                (hasGuardBinding && OtherOwnerIsLive(old.parryGuard.binding)) ||
                 (hasWeightlessBinding && OtherOwnerIsLive(old.weightless.binding)) ||
                 (hasMultipliersBinding && OtherOwnerIsLive(old.multipliers.binding))) {
                 SetBridgeDiag(L"InstallBridge: another live owner window holds the bridge");
@@ -7598,11 +7815,16 @@ struct TrainerEngine::Impl {
                 SetBridgeDiag(L"InstallBridge: waiting for previous instagib release");
                 return false;
             }
+            if (old.stubVersion >= 15 && old.parryGuard.instagibOwned) {
+                proc.Write<uint32_t>(mbAddr + offsetof(SimBridgeMailbox, parryGuard), 0);
+                SetBridgeDiag(L"InstallBridge: waiting for previous parry guard release");
+                return false;
+            }
             bool replacedCurrent = false;
             if (current) {
                 // Reuse only the same implementation, even if another build
                 // happens to share our version and structure layout.
-                const auto expected = BuildSimBridgeStub(simTargets.recovery, simTargets.instagibSite);
+                const auto expected = BuildSimBridgeStub(simTargets.recovery, simTargets.instagibSite, simTargets.parrySite);
                 std::vector<uint8_t> actual(expected.size());
                 const bool readOk = !expected.empty() && expected.size() <= kSimBridgePageSz &&
                                     proc.ReadBytes(curVtablePtr, actual.data(), actual.size());
@@ -7613,8 +7835,10 @@ struct TrainerEngine::Impl {
                 }
                 if (actual == expected) {
                     proc.Write<uint32_t>(mbAddr + offsetof(SimBridgeMailbox, qolToggles), 0);
+                    proc.Write<uint32_t>(mbAddr + offsetof(SimBridgeMailbox, parryGuard), 0);
                     proc.Write<uint32_t>(mbAddr + offsetof(SimBridgeMailbox, weightless), 0);
                     proc.Write<uint32_t>(mbAddr + offsetof(SimBridgeMailbox, multipliers), 0);
+                    proc.Write(mbAddr + offsetof(SimBridgeMailbox, combat), combat_assist::BridgeCombat{});
                     proc.Write<uint64_t>(mbAddr + offsetof(SimBridgeMailbox, fnForceRestockVendors), simTargets.fnForceRestockVendors);
                     proc.Write<uint64_t>(mbAddr + offsetof(SimBridgeMailbox, miForceRestockVendors), simTargets.miForceRestockVendors);
                     proc.Write<uint64_t>(mbAddr + offsetof(SimBridgeMailbox, fnGetAttributeCores), simTargets.fnGetAttributeCores);
@@ -7707,6 +7931,21 @@ struct TrainerEngine::Impl {
                     }
                 }
             }
+            if (hasGuardBinding) {
+                if (old.parryGuard.requested) {
+                    SetBridgeDiag(L"InstallBridge: old bridge still has parryGuard.requested=" +
+                                  std::to_wstring(old.parryGuard.requested));
+                    return false;
+                }
+                for (size_t i = 0; i < 2; ++i) {
+                    if (old.parryGuard.owned[i] &&
+                        (!liveWorld || !ToggleFrameRetired(old.parryGuard.binding, i, *liveWorld))) {
+                        SetBridgeDiag(L"InstallBridge: old bridge parryGuard.owned[" + std::to_wstring(i) + L"]=" +
+                                      std::to_wstring(old.parryGuard.owned[i]) + L" not yet retired");
+                        return false;
+                    }
+                }
+            }
             if (hasWeightlessBinding) {
                 if (old.weightless.requested) {
                     SetBridgeDiag(L"InstallBridge: old bridge still has weightless.requested=" +
@@ -7747,7 +7986,7 @@ struct TrainerEngine::Impl {
                                        : (L"InstallBridge: detached legacy v" + std::to_wstring(old.stubVersion) + L" bridge for replacement"));
         }
 
-        const std::vector<uint8_t> stub = BuildSimBridgeStub(simTargets.recovery, simTargets.instagibSite);
+        const std::vector<uint8_t> stub = BuildSimBridgeStub(simTargets.recovery, simTargets.instagibSite, simTargets.parrySite);
         if (stub.empty() || stub.size() > kSimBridgePageSz) {
             SetBridgeDiag(L"InstallBridge: BuildSimBridgeStub returned invalid size");
             return false;
@@ -7813,6 +8052,7 @@ struct TrainerEngine::Impl {
     }
 
     void UninstallSimBridge() {
+        combat.Disable();
         SimBridgeMailbox current{};
         if (!proc.IsAttached() || !proc.IsProcessAlive() || !ReadInstalledBridge(current)) {
             simBridgeInstalled = false;
@@ -7857,6 +8097,7 @@ struct TrainerEngine::Impl {
             if (!mb.inHookCount && !mb.toggles.requested && !mb.toggles.NeedsRelease() &&
                 !mb.qolToggles.requested && !mb.qolToggles.owned[0] && !mb.qolToggles.owned[1] &&
                 !mb.qolToggles.instagibOwned &&
+                !mb.parryGuard.requested && !mb.parryGuard.owned[0] && !mb.parryGuard.owned[1] && !mb.parryGuard.instagibOwned &&
                 !mb.weightless.requested && !mb.weightless.owned[0] && !mb.weightless.owned[1] &&
                 !mb.multipliers.requested && !mb.multipliers.owned[0] && !mb.multipliers.owned[1]) {
                 if (SlotStillPointsTo(simRemoteBase)) {
@@ -8822,45 +9063,45 @@ struct TrainerEngine::Impl {
 
         if (!u.active && u.changes.Pending()) {
             if (u.changes.Restore(proc, base, &log)) {
-                PublishActionFeedback(true, Tr(L"F7 已关闭，已恢复原费用，请重新打开商人界面",
-                                               L"F7 off. Normal costs restored. Reopen the vendor screen."));
+                PublishActionFeedback(true, Tr(L"免费升级已关闭，已恢复原费用，请重新打开商人界面",
+                                               L"Free upgrades off. Normal costs restored. Reopen the vendor screen."));
             } else if (wasActive) {
-                PublishActionFeedback(false, Tr(L"F7 费用还原未完成，正在重试，请暂停操作",
-                                                L"F7 restore incomplete. Please pause purchases while it retries."));
+                PublishActionFeedback(false, Tr(L"免费升级费用还原未完成，正在重试，请暂停操作",
+                                                L"Free upgrades: restore incomplete. Please pause purchases while it retries."));
             }
         } else if (u.starting) {
             // The worker has resolved a fresh world on this tick. Never use
             // cached frame pointers from before the guard process launched.
             if (cancelled()) {
                 u.starting = false;
-                PublishActionFeedback(true, Tr(L"已取消开启 F7", L"F7 activation cancelled."));
+                PublishActionFeedback(true, Tr(L"已取消开启免费升级", L"Free upgrades activation cancelled."));
             } else if (!sameWorld || !u.available || !upgradeGuard.Alive() || upgradeGuard.TimedOut()) {
                 u.starting = false;
                 u.available = false;
-                PublishActionFeedback(false, Tr(L"F7 未开启，单人王国或还原进程状态已改变",
-                                                L"F7 not activated. The local realm or recovery process changed."));
+                PublishActionFeedback(false, Tr(L"免费升级未开启，单人王国或还原进程状态已改变",
+                                                L"Free upgrades not activated. The local realm or recovery process changed."));
             } else if (upgradeGuard.Ready()) {
                 u.starting = false;
                 if (BindToggles(*world) && RefreshUpgradeRecovery() &&
                     u.changes.Enable(proc, base, *simTargets.recovery.profile, &log) &&
                     upgradeGuard.Alive() && !cancelled()) {
                     u.active = true;
-                    PublishActionFeedback(true, Tr(L"F7 已开启，升级、附魔与达诺斯建造免费，请重新打开商人界面",
-                                                   L"F7 on. Free upgrades, enchants and Danos projects. Reopen the vendor screen."));
+                    PublishActionFeedback(true, Tr(L"免费升级已开启，升级、附魔与达诺斯建造免费，请重新打开商人界面",
+                                                   L"Free upgrades on. Free upgrades, enchants and Danos projects. Reopen the vendor screen."));
                 } else {
                     u.available = false;
                     const bool restored = u.changes.Restore(proc, base, &log);
                     PublishActionFeedback(false, restored
-                        ? Tr(L"F7 开启已中止，费用未更改", L"F7 activation stopped. Costs unchanged.")
-                        : Tr(L"F7 未能完整还原，正在重试，请暂停操作", L"F7 rollback incomplete. Retrying. Please pause purchases."));
+                        ? Tr(L"免费升级开启已中止，费用未更改", L"Free upgrades activation stopped. Costs unchanged.")
+                        : Tr(L"免费升级未能完整还原，正在重试，请暂停操作", L"Free upgrades rollback incomplete. Retrying. Please pause purchases."));
                 }
             }
         } else if (request == CostRequest::Enable && !u.active) {
             u.starting = enable && u.available && !cancelled() && upgradeGuard.Launch(proc.Pid());
             if (!u.starting) {
                 u.available = false;
-                PublishActionFeedback(false, Tr(L"F7 未开启，请检查游戏版本及单人王国状态",
-                                                L"F7 unavailable. Check the game build and local realm."));
+                PublishActionFeedback(false, Tr(L"免费升级未开启，请检查游戏版本及单人王国状态",
+                                                L"Free upgrades unavailable. Check the game build and local realm."));
             }
         }
         if (!u.starting && !u.changes.Pending()) upgradeGuard.Close();
@@ -9217,28 +9458,24 @@ struct TrainerEngine::Impl {
         return true;
     }
 
-    bool BindQolToggles(const ActiveWorldContext& world) {
-        if (qolToggleBinding.hero == world.hero &&
-            qolToggleBinding.frames[0] == world.verifiedFrame &&
-            qolToggleBinding.frames[1] == world.predictedFrame) {
-            return true;
-        }
-        if (!ReleaseQolToggleRequest()) {
-            return false;
-        }
+    // Shared by the QoL flags and the parry guard: wait until the previous
+    // binding has been released, then describe the current hero and frames.
+    bool PrepareQolBinding(const ActiveWorldContext& world, BridgeQolToggles SimBridgeMailbox::* member,
+                           uintptr_t address, QolToggleBinding& next) {
         SimBridgeMailbox mb{};
+        const auto& block = mb.*member;
         if (!proc.Read(simRemoteBase + kSimBridgePageSz, mb) ||
             mb.magic != kSimBridgeMagic || mb.stubVersion != kSimBridgeVersion ||
-            mb.inHookCount != 0 || mb.qolToggles.requested != 0 || mb.qolToggles.instagibOwned) {
+            mb.inHookCount != 0 || block.requested != 0 || block.instagibOwned) {
             return false;
         }
-        if (mb.qolToggles.owned[0] || mb.qolToggles.owned[1]) {
+        if (block.owned[0] || block.owned[1]) {
             for (size_t i = 0; i < 2; ++i) {
-                if (!mb.qolToggles.owned[i]) continue;
+                if (!block.owned[i]) continue;
                 const auto& ecs = i == 0 ? world.verEcs : world.predEcs;
                 const auto frame = i == 0 ? world.verifiedFrame : world.predictedFrame;
-                const auto oldHero = mb.qolToggles.binding.hero;
-                bool retired = mb.qolToggles.binding.frames[i] != frame;
+                const auto oldHero = block.binding.hero;
+                bool retired = block.binding.frames[i] != frame;
                 if (!retired && oldHero != world.hero) {
                     EntityRef live{};
                     retired = !oldHero.IsActive() || oldHero.index >= ecs.capacity ||
@@ -9246,12 +9483,12 @@ struct TrainerEngine::Impl {
                          live.version != oldHero.version);
                 }
                 if (retired) {
-                    proc.Write<uint8_t>(QolToggleAddress() + offsetof(BridgeQolToggles, owned) + i, 0);
+                    proc.Write<uint8_t>(address + offsetof(BridgeQolToggles, owned) + i, 0);
                 }
             }
             return false;
         }
-        QolToggleBinding next{};
+        next = {};
         next.window = ownerWindow;
         next.tid = GetWindowThreadProcessId(reinterpret_cast<HWND>(ownerWindow), &next.pid);
         if (!next.tid || next.pid != GetCurrentProcessId()) {
@@ -9268,6 +9505,20 @@ struct TrainerEngine::Impl {
         next.hero = world.hero;
         next.frames[0] = world.verifiedFrame;
         next.frames[1] = world.predictedFrame;
+        return true;
+    }
+
+    bool BindQolToggles(const ActiveWorldContext& world) {
+        if (qolToggleBinding.hero == world.hero &&
+            qolToggleBinding.frames[0] == world.verifiedFrame &&
+            qolToggleBinding.frames[1] == world.predictedFrame) {
+            return true;
+        }
+        if (!ReleaseQolToggleRequest()) {
+            return false;
+        }
+        QolToggleBinding next{};
+        if (!PrepareQolBinding(world, &SimBridgeMailbox::qolToggles, QolToggleAddress(), next)) return false;
         next.fields[0] = {compIds.poise, static_cast<uint16_t>(kOffPoiseInfiniteEnabled), 0x01, kQolInfinitePoise};
         next.fields[1] = {compIds.hero,  static_cast<uint16_t>(kOffHeroDebugFlags), kHeroDebugIgnoreItemReqs, kQolIgnoreItemReqs};
         next.fields[2] = {compIds.hero,  static_cast<uint16_t>(kOffHeroDebugFlags), kHeroDebugKeepItemsOnDeath, kQolKeepItemsDeath};
@@ -9277,6 +9528,53 @@ struct TrainerEngine::Impl {
             return false;
         }
         qolToggleBinding = next;
+        return true;
+    }
+
+    // 近战必定弹反（不息伴侣新增，见 parry_guard.hpp）
+    uintptr_t ParryGuardAddress() const {
+        return simRemoteBase + kSimBridgePageSz + offsetof(SimBridgeMailbox, parryGuard);
+    }
+
+    bool ReleaseParryGuard() {
+        if (publishedParryGuard == 0) return true;
+        if (!simBridgeInstalled || !proc.Write<uint32_t>(ParryGuardAddress(), 0)) return false;
+        publishedParryGuard = 0;
+        return true;
+    }
+
+    bool PublishParryGuard(const ActiveWorldContext& world, bool on) {
+        if (!on || parryGuardWarned) { // 失败过一次就等用户重新打开开关，不反复重试
+            ReleaseParryGuard();
+            return false;
+        }
+        const uintptr_t address = ParryGuardAddress();
+        uint8_t failed = 0;
+        if (!proc.Read(address + offsetof(BridgeQolToggles, instagibFailed), failed)) return false;
+        if (failed) { // 代码和预期不同（例如另一个修改器改过）：不碰它，退回只按弹反键
+            AppendDiag("COMBAT", "WARN", L"AutoParry: guard refused, the game code was changed by something else");
+            parryGuardWarned = true;
+            ReleaseParryGuard();
+            return false;
+        }
+        if (parryGuardBinding.hero != world.hero || parryGuardBinding.frames[0] != world.verifiedFrame ||
+            parryGuardBinding.frames[1] != world.predictedFrame) {
+            QolToggleBinding next{};
+            if (!ReleaseParryGuard() || !PrepareQolBinding(world, &SimBridgeMailbox::parryGuard, address, next)) return false;
+            next.fields[4] = {compIds.specialState, static_cast<uint16_t>(kOffSpecialStateFlags + 4),
+                              static_cast<uint8_t>(kSpecialStateWeaponParry >> 32), kQolInstagib};
+            if (!proc.Write(address + offsetof(BridgeQolToggles, binding), next)) return false;
+            parryGuardBinding = next;
+        }
+        if (!publishedParryGuard) {
+            uint32_t wanted = kQolInstagib;
+            const auto hero = GetHeroComponentLoc(proc, world.predEcs, compIds.specialState, 8);
+            uint64_t flags = 0;
+            if (hero.Valid() && proc.Read(hero.addr + kOffSpecialStateFlags, flags) && !(flags & kSpecialStateWeaponParry)) wanted |= kQolInstagib << 8;
+            if (!proc.Write(address, wanted)) return false;
+            publishedParryGuard = wanted;
+            AppendDiag("COMBAT", "INFO", L"AutoParry: guard on");
+        }
         return true;
     }
 
@@ -9583,15 +9881,97 @@ struct TrainerEngine::Impl {
         backup = {};
     }
 
+    // 采矿、伐木、挖掘、钓鱼自动完美（不息伴侣新增，见 perfect_gather.hpp）。
+    // 实例数据在帧堆里，动作一结束就会释放。写之前重新确认主角、动作和指针都没变，
+    // 并且只在动作进行到一半的时间段里写，避开开始和结束。
+    void ApplyPerfectGather(const ActiveWorldContext& world) {
+        namespace pg = perfect_gather;
+        const std::pair<const FrameEcsCache*, uintptr_t> frames[] = {
+            {&world.verEcs, world.verifiedFrame}, {&world.predEcs, world.predictedFrame}};
+        for (const auto& [ecs, frame] : frames) {
+            const auto loc = GetHeroComponentLoc(proc, *ecs, compIds.action, pg::kActionComponentSize);
+            pg::ActionWindow a{};
+            if (!loc.StillOwned(proc) || !proc.Read(loc.addr + pg::kWindowOffset, a)) continue;
+            const pg::Kind kind = pg::Classify(a);
+            if (kind == pg::Kind::None) continue;
+            const uintptr_t data = ResolveBlockHeapPtr(proc, frame, a.instance);
+            if (!ProcessMemory::IsValidUserAddress(data)) continue;
+            auto unchanged = [&] {
+                pg::ActionWindow b{};
+                return loc.StillOwned(proc) && proc.Read(loc.addr + pg::kWindowOffset, b) &&
+                       b.action == a.action && b.instance == a.instance && pg::Classify(b) == kind;
+            };
+            if (kind == pg::Kind::Gather) {
+                int32_t state = 0;
+                if (!proc.Read(data + pg::kOffGatherState, state) || state < 0 || state > 22 ||
+                    state == 1 || state == pg::kLandedPerfect || !unchanged()) continue;
+                proc.Write<int64_t>(data + pg::kOffGatherState + 8, pg::kPerfectProgress);
+                const bool ok = proc.Write<int32_t>(data + pg::kOffGatherState, pg::kLandedPerfect);
+                if (ecs == &world.verEcs)
+                    AppendDiag("TOGGLE", ok ? "INFO" : "WARN", L"PerfectGather: swing " + std::to_wstring(a.action) +
+                               L" state " + std::to_wstring(state) + (ok ? L" -> perfect" : L" write failed"));
+            } else {
+                uint8_t tracking = 0;
+                int64_t progress = 0, elapsed = 0;
+                if (!proc.Read(data + pg::kOffTrackingFish, tracking) || tracking != 1 ||
+                    !proc.Read(data + pg::kOffCatchProgress, progress) || progress <= 0 || progress >= pg::kFullProgress ||
+                    !proc.Read(data + pg::kOffFishingElapsed, elapsed) || elapsed < pg::kFishingMinElapsed ||
+                    !unchanged()) continue;
+                // 先把“完美”的两个条件写好，最后才写满进度，游戏下一步就按完美收鱼。
+                const std::array<int64_t, 2> perfect{0, pg::kFullPerfectBank};
+                const bool ok = proc.Write(data + pg::kOffPeakTension, perfect) &&
+                                proc.Write<int64_t>(data + pg::kOffCatchProgress, pg::kFullProgress);
+                if (ecs == &world.verEcs)
+                    AppendDiag("TOGGLE", ok ? "INFO" : "WARN", ok ? L"PerfectGather: fish -> perfect" : L"PerfectGather: fish write failed");
+            }
+        }
+    }
+
     bool CanUseInstagib(const ActiveWorldContext& world) const {
         return simBridgeInstalled && simTargets.instagibSite.address && compIds.hero > 0 &&
                activeAccessMode != AccessMode::ReadOnly && IsSoloLocalRealm(world);
+    }
+
+    // 自动弹反、自动闪避（不息伴侣新增，见 combat_assist.hpp）。只限离线单人。
+    bool CanUseCombatAssist(const ActiveWorldContext& world) const {
+        return simBridgeInstalled && activeAccessMode != AccessMode::ReadOnly && compIds.action > 0 && compIds.aiController > 0 &&
+               compIds.projectile > 0 && compIds.transformComp > 0 && compIds.playerController > 0 && compIds.health > 0 &&
+               world.playerRef <= 4 && IsSoloLocalRealm(world);
+    }
+
+    void UpdateCombatAssist(const ActiveWorldContext& world) {
+        combat_assist::Context c;
+        c.parry = qolAutoParry.load();
+        c.dodge = qolAutoDodge.load();
+        const bool usable = CanUseCombatAssist(world);
+        // The guard's own copy of the code is process-wide, so never outside a local solo realm.
+        parryGuardOn = PublishParryGuard(world, c.parry && usable && simTargets.parrySite.address && compIds.specialState > 0);
+        if (!c.parry) {
+            parryGuardWarned = false;
+        } else if (usable && !simTargets.parrySite.address && !parryGuardWarned) {
+            parryGuardWarned = true;
+            AppendDiag("COMBAT", "WARN", L"AutoParry: guard unavailable on this game build, pressing the parry button only");
+        }
+        if ((!c.parry && !c.dodge) || !usable) {
+            combat.Disable();
+            return;
+        }
+        c.game = world.game;
+        c.mailbox = simRemoteBase + kSimBridgePageSz + offsetof(SimBridgeMailbox, combat);
+        c.hero = {world.hero.index, world.hero.version};
+        c.playerRef = world.playerRef;
+        c.ids = {compIds.action, compIds.aiController, compIds.projectile, compIds.transformComp, compIds.playerController, compIds.health};
+        c.parryWindow = parryAppliedMult;
+        c.guard = parryGuardOn;
+        combat.Update(c);
     }
 
     void ApplyRealTimeToggles(const ActiveWorldContext& world) {
         if (!CanWork()) {
             ReleaseToggleRequest();
             ReleaseQolToggleRequest();
+            ReleaseParryGuard();
+            combat.Disable();
             return;
         }
         const uint32_t controls = SampleControls(0x3fu);
@@ -9602,6 +9982,7 @@ struct TrainerEngine::Impl {
             // so local writes never race Photon checksum verification.
             ReleaseToggleRequest();
             ReleaseQolToggleRequest();
+            ReleaseParryGuard();
             ReleaseWeightlessRequest();
             ReleaseMultipliersRequest();
             if (lastCoopSyncState.selfTestState == 1) {
@@ -9700,8 +10081,9 @@ struct TrainerEngine::Impl {
             proc.ReadPointer(world.predictedFrame + kOffFrameGlobals, predGlobals) &&
             ProcessMemory::IsValidUserAddress(predGlobals);
         ApplyOneGlobalsByteToggle(verGlobals, predGlobals, kOffGlobalsIgnoreTraitReqs, qolIgnoreTraitReqs.load(), isSolo && hasGlobals, bakIgnoreTraitReqs);
-        ApplyOneGlobalsByteToggle(verGlobals, predGlobals, kOffGlobalsLosslessFishing, qolLosslessFishing.load(), isSolo && hasGlobals, bakLosslessFishing);
         ApplyOneGlobalsByteToggle(verGlobals, predGlobals, kOffGlobalsRareOnlyFishing, qolRareOnlyFishing.load(), isSolo && hasGlobals, bakRareOnlyFishing);
+        if (isSolo && qolPerfectGather.load()) ApplyPerfectGather(world);
+        UpdateCombatAssist(world);
         ApplyParryWindowMultiplier(world, isSolo);
         ApplyGatherDropMultiplier(world, isSolo);
 
@@ -9950,8 +10332,11 @@ struct TrainerEngine::Impl {
         qolIgnoreTraitReqs.store(false);
         qolKeepItemsOnDeath.store(false);
         qolForceTornDrops.store(false);
-        qolLosslessFishing.store(false);
         qolRareOnlyFishing.store(false);
+        qolPerfectGather.store(false);
+        qolAutoParry.store(false);
+        qolAutoDodge.store(false);
+        combat.Disable();
         qolInstagib.store(false);
         qolWeightless.store(false);
         qolNoFallDamage.store(false);
@@ -9964,10 +10349,10 @@ struct TrainerEngine::Impl {
         RestoreParryWindowTargets();
         RestoreGatherDropTargets();
         RestoreGlobalsByteToggle(kOffGlobalsIgnoreTraitReqs, bakIgnoreTraitReqs);
-        RestoreGlobalsByteToggle(kOffGlobalsLosslessFishing, bakLosslessFishing);
         RestoreGlobalsByteToggle(kOffGlobalsRareOnlyFishing, bakRareOnlyFishing);
         ReleaseToggleRequest();
         ReleaseQolToggleRequest();
+        ReleaseParryGuard();
         ReleaseWeightlessRequest();
         ReleaseMultipliersRequest();
     }
@@ -12728,8 +13113,8 @@ struct TrainerEngine::Impl {
 
                 case TrainerCommand::Type::FinishDanosProjects:
                     PublishActionFeedback(false, Tr(
-                        L"达诺斯立即完工暂为待验证状态 (DEFER)；F7 免费建造已支持",
-                        L"Instant-finish Danos project is deferred (DEFER); F7 free materials is live"));
+                        L"达诺斯立即完工暂为待验证状态 (DEFER)；免费建造已支持",
+                        L"Instant-finish Danos project is deferred (DEFER); free materials are live"));
                     break;
 
                 case TrainerCommand::Type::CleansePestilence:
@@ -13457,18 +13842,31 @@ struct TrainerEngine::Impl {
     void RestoreParryWindowTargets() {
         if (!proc.IsAttached() || !proc.IsProcessAlive()) {
             parryTargets.clear();
+            parryValues.clear();
             parryTargetsResolved = false;
             parryAppliedMult = 1.0f;
+            parryAppliedFull = false;
             return;
         }
-        for (const auto& tgt : parryTargets) {
+        for (auto& tgt : parryTargets) {
             int64_t curStart = 0, curEnd = 0;
-            if (proc.Read<int64_t>(tgt.startAddr, curStart) && curStart == tgt.origStart &&
-                proc.Read<int64_t>(tgt.endAddr, curEnd) && curEnd != tgt.origEnd) {
-                proc.Write<int64_t>(tgt.endAddr, tgt.origEnd);
+            if (proc.Read<int64_t>(tgt.startAddr, curStart) && curStart == tgt.setStart &&
+                proc.Read<int64_t>(tgt.endAddr, curEnd)) {
+                if (curEnd != tgt.origEnd) proc.Write<int64_t>(tgt.endAddr, tgt.origEnd);
+                if (curStart != tgt.origStart) proc.Write<int64_t>(tgt.startAddr, tgt.origStart);
             }
+            tgt.setStart = tgt.origStart;
         }
+        RestoreParryValues();
         parryAppliedMult = 1.0f;
+        parryAppliedFull = false;
+    }
+
+    void RestoreParryValues() {
+        for (const auto& a : parryValues) {
+            int64_t cur = 0;
+            if (proc.Read<int64_t>(a.addr, cur) && cur == a.full && cur != a.orig) proc.Write<int64_t>(a.addr, a.orig);
+        }
     }
 
     bool EnsureParryTargetsResolved(const ActiveWorldContext& world) {
@@ -13516,10 +13914,16 @@ struct TrainerEngine::Impl {
         }
 
         std::vector<ParryPatchTarget> found;
+        std::vector<ParryValueTarget> values;
+        const auto value = [&](uintptr_t addr, int64_t full, int64_t lo, int64_t hi) {
+            int64_t v = 0;
+            if (proc.Read<int64_t>(addr, v) && v > lo && v < hi) values.push_back({addr, v, full});
+        };
         constexpr int64_t kMaxValidFp = 60LL * 65536LL;
         for (size_t i = 0; i < kActionCount; ++i) {
             const uintptr_t actionObj = static_cast<uintptr_t>(out.recipeGuids[i]);
             if (!ProcessMemory::IsValidUserAddress(actionObj)) continue;
+            if (offParryAngle) value(actionObj + static_cast<size_t>(offParryAngle), kParryFullAngle, 0, kParryFullAngle);
             uintptr_t timelineObj = 0;
             if (!proc.ReadPointer(actionObj + static_cast<size_t>(offParryTimelineData), timelineObj) ||
                 !ProcessMemory::IsValidUserAddress(timelineObj)) continue;
@@ -13546,7 +13950,7 @@ struct TrainerEngine::Impl {
                 const uintptr_t endAddr = secObj + static_cast<size_t>(offSectionEnd);
                 if (proc.Read<int64_t>(startAddr, startFp) && proc.Read<int64_t>(endAddr, endFp) &&
                     startFp >= 0 && endFp > startFp && endFp < kMaxValidFp) {
-                    found.push_back({startAddr, endAddr, startFp, endFp});
+                    found.push_back({startAddr, endAddr, startFp, endFp, startFp});
                 }
             }
         }
@@ -13554,11 +13958,13 @@ struct TrainerEngine::Impl {
         const uintptr_t pluginObj = static_cast<uintptr_t>(out.recipeGuids[kActionCount]);
         if (ProcessMemory::IsValidUserAddress(pluginObj)) {
             int64_t startFp = 0, endFp = 0;
+            if (offParryCooldown) value(pluginObj + static_cast<size_t>(offParryCooldown), 0, 0, 2 * 65536LL);
+            if (offParryHitCooldown) value(pluginObj + static_cast<size_t>(offParryHitCooldown), kParryHitCooldown, kParryHitCooldown, 2 * 65536LL);
             const uintptr_t startAddr = pluginObj + static_cast<size_t>(offParryPluginStart);
             const uintptr_t endAddr = pluginObj + static_cast<size_t>(offParryPluginEnd);
             if (proc.Read<int64_t>(startAddr, startFp) && proc.Read<int64_t>(endAddr, endFp) &&
                 startFp >= 0 && endFp > startFp && endFp < kMaxValidFp) {
-                found.push_back({startAddr, endAddr, startFp, endFp});
+                found.push_back({startAddr, endAddr, startFp, endFp, startFp});
             }
         }
 
@@ -13566,6 +13972,7 @@ struct TrainerEngine::Impl {
             return false;
         }
         parryTargets = std::move(found);
+        parryValues = std::move(values);
         parryTargetsResolved = true;
         return true;
     }
@@ -13573,9 +13980,10 @@ struct TrainerEngine::Impl {
     void ApplyParryWindowMultiplier(const ActiveWorldContext& world, bool isSolo) {
         const float requested = isSolo ? std::clamp(qolParryWindowMult.load(), 1.0f, 3.0f) : 1.0f;
         const float effective = (requested <= 1.005f) ? 1.0f : requested;
+        const bool full = parryGuardOn; // 近战必定弹反打开时，弹反动作自己也全程有效
 
-        if (effective <= 1.005f) {
-            if (parryAppliedMult > 1.005f) {
+        if (effective <= 1.005f && !full) {
+            if (parryAppliedMult > 1.005f || parryAppliedFull) {
                 RestoreParryWindowTargets();
             }
             return;
@@ -13588,14 +13996,16 @@ struct TrainerEngine::Impl {
             return;
         }
 
-        bool needsWrite = std::fabs(parryAppliedMult - effective) > 0.002f;
+        const auto wantStart = [&](const ParryPatchTarget& t) { return full ? int64_t{0} : t.origStart; };
+        const auto wantEnd = [&](const ParryPatchTarget& t) {
+            return full ? kParryFullEnd : t.origStart +
+                static_cast<int64_t>(std::llround(static_cast<double>(t.origEnd - t.origStart) * static_cast<double>(effective)));
+        };
+        bool needsWrite = std::fabs(parryAppliedMult - effective) > 0.002f || parryAppliedFull != full;
         if (!needsWrite) {
             const auto& first = parryTargets.front();
-            const int64_t expected0 = first.origStart +
-                static_cast<int64_t>(std::llround(static_cast<double>(first.origEnd - first.origStart) *
-                                                  static_cast<double>(effective)));
             int64_t curEnd0 = 0;
-            if (!proc.Read<int64_t>(first.endAddr, curEnd0) || curEnd0 != expected0) {
+            if (!proc.Read<int64_t>(first.endAddr, curEnd0) || curEnd0 != wantEnd(first)) {
                 needsWrite = true;
             }
         }
@@ -13603,21 +14013,31 @@ struct TrainerEngine::Impl {
             return;
         }
 
-        for (const auto& tgt : parryTargets) {
+        for (auto& tgt : parryTargets) {
             int64_t curStart = 0;
-            if (!proc.Read<int64_t>(tgt.startAddr, curStart) || curStart != tgt.origStart) {
-                // Asset reloaded or moved; invalidate cache cleanly before rewriting.
+            if (!proc.Read<int64_t>(tgt.startAddr, curStart) || curStart != tgt.setStart) {
+                // Asset reloaded or moved; put back what is still ours, then resolve again.
+                RestoreParryWindowTargets();
                 parryTargets.clear();
+                parryValues.clear();
                 parryTargetsResolved = false;
-                parryAppliedMult = 1.0f;
                 return;
             }
-            const int64_t dur = tgt.origEnd - tgt.origStart;
-            const int64_t newEnd = tgt.origStart +
-                static_cast<int64_t>(std::llround(static_cast<double>(dur) * static_cast<double>(effective)));
-            proc.Write<int64_t>(tgt.endAddr, newEnd);
+            // 先放宽再收紧，任何时刻都不会出现结束早于开始。
+            const int64_t start = wantStart(tgt), end = wantEnd(tgt);
+            if (start != curStart && proc.Write<int64_t>(tgt.startAddr, start)) tgt.setStart = start;
+            proc.Write<int64_t>(tgt.endAddr, end);
+        }
+        if (full) {
+            for (const auto& a : parryValues) {
+                int64_t cur = 0;
+                if (proc.Read<int64_t>(a.addr, cur) && cur == a.orig) proc.Write<int64_t>(a.addr, a.full);
+            }
+        } else {
+            RestoreParryValues();
         }
         parryAppliedMult = effective;
+        parryAppliedFull = full;
     }
 
     static constexpr uint64_t PackEntityKey(EntityRef e) noexcept {
@@ -16315,8 +16735,9 @@ struct TrainerEngine::Impl {
         out.qol.ignoreTraitReqsAvailable = canEditGlobals;
         out.qol.keepItemsOnDeathAvailable = qolBridgeOk;
         out.qol.forceTornDropsAvailable = qolBridgeOk;
-        out.qol.losslessFishingAvailable = canEditGlobals;
         out.qol.rareOnlyFishingAvailable = canEditGlobals;
+        out.qol.perfectGatherAvailable = isSolo && compIds.action > 0;
+        out.qol.autoParryAvailable = out.qol.autoDodgeAvailable = CanUseCombatAssist(world);
         out.qol.instagibAvailable = CanUseInstagib(world);
         out.qol.weightless = qolWeightless.load();
         out.qol.weightlessAvailable = qolBridgeOk && compIds.stats > 0 && compIds.hero > 0 && compIds.stamina > 0;
@@ -16919,8 +17340,9 @@ struct TrainerEngine::Impl {
                 if (desiredDemoMode == AccessMode::ReadOnly) {
                     lockHp = lockStamina = infiniteFocus = invincible = invisible = infiniteDurability = false;
                     qolInfinitePoise = qolIgnoreItemReqs = qolIgnoreTraitReqs = false;
-                    qolKeepItemsOnDeath = qolForceTornDrops = qolLosslessFishing = false;
-                    qolRareOnlyFishing = qolInstagib = false;
+                    qolKeepItemsOnDeath = qolForceTornDrops = false;
+                    qolRareOnlyFishing = qolPerfectGather = qolInstagib = false;
+                    qolAutoParry = qolAutoDodge = false;
                     qolWeightless = qolNoFallDamage = qolSpeedMultEnabled = false;
                     qolSpeedMultiplier = 1.0f;
                     qolParryWindowMult = 1.0f;
@@ -17023,8 +17445,10 @@ struct TrainerEngine::Impl {
         next.qol.ignoreTraitReqs = qolIgnoreTraitReqs.load();
         next.qol.keepItemsOnDeath = qolKeepItemsOnDeath.load();
         next.qol.forceTornDrops = qolForceTornDrops.load();
-        next.qol.losslessFishing = qolLosslessFishing.load();
         next.qol.rareOnlyFishing = qolRareOnlyFishing.load();
+        next.qol.perfectGather = qolPerfectGather.load();
+        next.qol.autoParry = qolAutoParry.load();
+        next.qol.autoDodge = qolAutoDodge.load();
         next.qol.instagib = qolInstagib.load();
         next.qol.weightless = qolWeightless.load();
         if (next.qol.weightless) {
@@ -17073,6 +17497,7 @@ struct TrainerEngine::Impl {
             for (int i = 0; i < 4 && !upgrades.changes.Restore(proc, gameAssembly.base, &log); ++i) Sleep(10);
             UninstallSimBridge();
         }
+        combat.Disable();
         proc.Detach();
         ResetSessionState();
     }
@@ -17136,6 +17561,7 @@ struct TrainerEngine::Impl {
         AppendDiag("ATTACH", "ERROR", L"HandlePostAttachStripped: PID " +
                    std::to_wstring(strippedPid) + L" Win32 E" + std::to_wstring(win32Err));
         ReleaseToggleRequest();
+        combat.Disable();
         proc.Detach();
         ResetSessionState();
         proc.SetAttachDiagnostic(
@@ -17165,6 +17591,7 @@ struct TrainerEngine::Impl {
 
         if (proc.IsAttached() && !proc.IsProcessAlive()) {
             AppendDiag("ATTACH", "INFO", L"Game process exited (PID " + std::to_wstring(proc.Pid()) + L"); detaching");
+            combat.Disable();
             proc.Detach();
             proc.ResetAttachDiagnostics();
             ResetSessionState();
@@ -17330,11 +17757,11 @@ struct TrainerEngine::Impl {
             }
             const bool loading = IsSoloLoadingPauseFailure(resolveFailure);
             ReleaseQolToggleRequest();
+            ReleaseParryGuard();
             ReleaseWeightlessRequest();
             RestoreParryWindowTargets();
             RestoreGatherDropTargets(nullptr, loading);
             RestoreGlobalsByteToggle(kOffGlobalsIgnoreTraitReqs, bakIgnoreTraitReqs);
-            RestoreGlobalsByteToggle(kOffGlobalsLosslessFishing, bakLosslessFishing);
             RestoreGlobalsByteToggle(kOffGlobalsRareOnlyFishing, bakRareOnlyFishing);
             CommitSnapshot(next, loading ? &world : nullptr);
             return;

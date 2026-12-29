@@ -558,8 +558,10 @@ inline LiveSnapshot BuildDemoSnapshot(uint64_t tickMs, bool englishUi) {
     s.qol.ignoreTraitReqsAvailable = true;
     s.qol.keepItemsOnDeathAvailable = true;
     s.qol.forceTornDropsAvailable = true;
-    s.qol.losslessFishingAvailable = true;
     s.qol.rareOnlyFishingAvailable = true;
+    s.qol.perfectGatherAvailable = true;
+    s.qol.autoParryAvailable = true;
+    s.qol.autoDodgeAvailable = true;
     s.qol.instagibAvailable = true;
     s.qol.weightlessAvailable = true;
     s.qol.speedMultAvailable = true;

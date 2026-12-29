@@ -66,6 +66,7 @@
 #include "ui_radar_widget.hpp"
 #include "upgrade_guard.hpp"
 #include "updater_api.hpp"
+#include "wickedmap/wickedmap.hpp" // 不息伴侣（非官方版）新增：小地图
 
 static_assert(moonknight_venompool::provenance::VerifyMoonKnightVenompoolCompileTimeIntegrity(),
               "MoonKnight / Venompool888 copyright provenance integrity check failed");
@@ -498,18 +499,6 @@ constexpr UINT_PTR kSelfUpdateExitTimerId = 98;
 constexpr UINT_PTR kZhDllModalTimerId = 99;
 constexpr UINT kWatchdogTimerMs    = 250; // Lightweight modal-loop / fallback watchdog (real pacing is adaptive native Hz)
 
-// Global Hotkey IDs (F1-F7; avoids F8/F9 used by nrfw_zh)
-enum HotkeyId : int {
-    HK_LOCK_HP             = 101,
-    HK_LOCK_STAMINA        = 102,
-    HK_INFINITE_FOCUS      = 103,
-    HK_INVINCIBLE          = 104,
-    HK_INVISIBLE           = 105,
-    HK_INFINITE_DURABILITY = 106,
-    HK_FREE_UPGRADES       = 107,
-    HK_QOL_FIRST           = 108,
-};
-
 enum class ActiveTab : int {
     Core      = 0, // 核心与职业
     Finley    = 1, // 芬利与世界
@@ -520,8 +509,8 @@ enum class ActiveTab : int {
 };
 
 enum class CoreSubTab : int {
-    Basic    = 0, // 生存与锻造 · F1–F7
-    Extra    = 1, // 扩展功能 · Num 1–7
+    Basic    = 0, // 生存与锻造
+    Extra    = 1, // 扩展功能
     Rates    = 2, // 倍率调节 (采集/经验/洞察)
     Loadouts = 3, // 配装方案
 };
@@ -548,6 +537,7 @@ enum class BagFilterTab : int {
 
 // Child Control IDs
 enum ControlId : int {
+    ID_BTN_WICKEDMAP = 990, // 不息伴侣（非官方版）新增：小地图
     ID_BTN_TOPMOST = 1001,
     ID_BTN_LANG,
     ID_BTN_LAN,
@@ -693,6 +683,7 @@ enum ControlId : int {
     ID_BTN_APPLY_TRAINER,
     ID_BTN_LINK_TRAINER,
     ID_BTN_QQ_DOWNLOAD,
+    ID_BTN_OFFICIAL,
 
     ID_BTN_CHECK_ZHPATCH,
     ID_BTN_APPLY_ZHPATCH,
@@ -753,11 +744,8 @@ enum ControlId : int {
 
 constexpr std::array<int32_t, 5> kRatePresets = { 1, 2, 3, 5, 10 };
 
-constexpr size_t kQolCount = 7;
-constexpr int kQolInstagibIndex = 5;
-constexpr std::array<const wchar_t*, kQolCount> kQolKeys{
-    L"Num 1", L"Num 2", L"Num 3", L"Num 4", L"Num 5", L"Num 6", L"Num 7"
-};
+constexpr size_t kQolCount = 9;
+constexpr int kQolInstagibIndex = 4;
 
 // Game order, top to bottom in each faction. Keep catalog/API order independent.
 constexpr int kClassColumns = 6;
@@ -806,7 +794,6 @@ enum class ButtonStyle {
 
 struct ButtonMeta {
     ButtonStyle style = ButtonStyle::Normal;
-    const wchar_t* hotkeyLabel = nullptr;
     std::wstring title;
     nrfw::UiSprite iconNormal = nrfw::UiSprite::Count;
     nrfw::UiSprite iconSelected = nrfw::UiSprite::Count;
@@ -1486,28 +1473,11 @@ public:
         ApplyDarkTitleBar(hwnd_);
         ShowWindow(hwnd_, nCmdShow);
         UpdateWindow(hwnd_);
+        if (!cliOpts_.demoMode) wickedMapReady_ = wm::Start(hInst_, 203);
 
         MSG msg{};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-            if (msg.message == WM_KEYDOWN && (GetKeyState(VK_CONTROL) & 0x8000) != 0) {
-                HWND focused = GetFocus();
-                HWND root = focused ? GetAncestor(focused, GA_ROOT) : nullptr;
-                if (msg.wParam == 'K') {
-                    ToggleCommandPalette();
-                    continue;
-                }
-                if (root == hwnd_ && msg.wParam == 'F' && FocusActiveSearchBox()) {
-                    continue;
-                }
-                if (root == hwnd_ && msg.wParam >= '1' && msg.wParam <= '5') {
-                    static constexpr ActiveTab kVisualTabOrder[5] = {
-                        ActiveTab::Core, ActiveTab::Finley, ActiveTab::Items,
-                        ActiveTab::Forge, ActiveTab::Updates
-                    };
-                    SwitchTab(kVisualTabOrder[static_cast<size_t>(msg.wParam - '1')]);
-                    continue;
-                }
-            }
+            // 不息伴侣（非官方版）：不设任何快捷键，避免和游戏 MOD 冲突；只保留列表回车和 Tab 切换焦点。
             if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN &&
                 IsWorldShortcutsActive() && GetFocus() == hListShortcuts_) {
                 SendMessageW(hwnd_, WM_COMMAND, MAKEWPARAM(ID_BTN_SC_TRIGGER, BN_CLICKED), 0);
@@ -2018,30 +1988,6 @@ private:
         return nrfw::QueryItemCapabilities(item.itemGuid, cat ? cat->cat : nrfw::ItemCat::Other).isStackable;
     }
 
-    bool FocusActiveSearchBox() {
-        if (activeTab_ == ActiveTab::Forge) return forge_.FocusSearch((GetKeyState(VK_SHIFT) & 0x8000) != 0);
-        if (IsWorldShortcutsActive()) {
-            if (hEditScSearch_ && IsWindowVisible(hEditScSearch_)) {
-                SetFocus(hEditScSearch_);
-                SendMessageW(hEditScSearch_, EM_SETSEL, 0, -1);
-                return true;
-            }
-            return false;
-        }
-        if (activeTab_ != ActiveTab::Items) return false;
-        HWND target = (rightMode_ == RightItemsMode::Spawn) ? hEditCatalogSearch_
-                                                            : hEditAffixSearch_;
-        if ((GetKeyState(VK_SHIFT) & 0x8000) != 0) {
-            target = hEditBagSearch_;
-        }
-        if (target && IsWindowVisible(target)) {
-            SetFocus(target);
-            SendMessageW(target, EM_SETSEL, 0, -1);
-            return true;
-        }
-        return false;
-    }
-
     void DestroyCachedBuffers() noexcept {
         auto freeBuf = [](HDC& dc, HBITMAP& bmp, HGDIOBJ& oldBmp, int& w, int& h) {
             if (dc && oldBmp) {
@@ -2157,7 +2103,6 @@ private:
     }
 
     HWND CreateCustomButton(HWND parent, int id, const wchar_t* text, ButtonStyle style,
-                            const wchar_t* hotkeyLabel = nullptr,
                             nrfw::UiSprite iconNorm = nrfw::UiSprite::Count,
                             nrfw::UiSprite iconSel = nrfw::UiSprite::Count) {
         HWND btn = CreateWindowExW(
@@ -2168,7 +2113,6 @@ private:
 
         auto& meta = buttonMeta_[id];
         meta.style = style;
-        meta.hotkeyLabel = hotkeyLabel;
         meta.title = text ? text : L"";
         meta.iconNormal = iconNorm;
         meta.iconSelected = (iconSel != nrfw::UiSprite::Count) ? iconSel : iconNorm;
@@ -2339,7 +2283,11 @@ private:
     }
 
     std::wstring BuildWindowTitle() const {
-        std::wstring title = moonknight_venompool::provenance::ResolveVerifiedWindowTitle(isEn_);
+        // 前面是本衍生版的名字，后面完整保留原作者的标题
+        std::wstring title = T(L"不息伴侣 ", L"Wicked Companion ");
+        title += nrfw::kWickedMapEditionVersion;
+        title += T(L"（非官方） · 基于 ", L" (unofficial) · based on ");
+        title += moonknight_venompool::provenance::ResolveVerifiedWindowTitle(isEn_);
         if (cliOpts_.demoMode || snapshot_.demoMode) {
             title = T(L"[演示模式] ", L"[DEMO] ") + title;
         }
@@ -2390,7 +2338,8 @@ private:
         // Top bar & 5 nav tabs
         setBtn(ID_BTN_LANG,        hBtnLang_,        isEn_ ? L"中文" : L"EN");
         setBtn(ID_BTN_LAN,         hBtnLan_,         T(L"网页", L"LAN"));
-        setBtn(ID_BTN_CMD_PALETTE, hBtnCmdPalette_,  T(L"搜索  Ctrl+K", L"Search Ctrl+K"));
+        setBtn(ID_BTN_WICKEDMAP,   hBtnWickedMap_,   T(L"小地图", L"Map"));
+        setBtn(ID_BTN_CMD_PALETTE, hBtnCmdPalette_,  T(L"搜索", L"Search"));
         if (hBtnTopmost_) InvalidateRect(hBtnTopmost_, nullptr, FALSE);
         if (hBtnLan_)     InvalidateRect(hBtnLan_, nullptr, FALSE);
         setBtn(ID_TAB_CORE,        hTabCore_,        T(L"核心与职业", L"Core"));
@@ -2406,8 +2355,8 @@ private:
         RefreshPresetsCombo();
 
         // Tab 0
-        setBtn(ID_CORE_BASIC,    hCoreBasic_,    T(L"生存 · F1–7", L"Survival"));
-        setBtn(ID_CORE_EXTRA,    hCoreExtra_,    T(L"扩展 · Num",  L"Extras"));
+        setBtn(ID_CORE_BASIC,    hCoreBasic_,    T(L"生存", L"Survival"));
+        setBtn(ID_CORE_EXTRA,    hCoreExtra_,    T(L"扩展",  L"Extras"));
         setBtn(ID_CORE_RATES,    hCoreRates_,    T(L"倍率调节",    L"Rates"));
         setBtn(ID_CORE_LOADOUTS, hCoreLoadouts_, T(L"配装方案",    L"Loadouts"));
         setBtn(ID_BTN_LOADOUT_REFRESH, hBtnLoadoutRefresh_, T(L"刷新", L"Sync"));
@@ -2483,7 +2432,7 @@ private:
         UpdateCatalogClassFilterButtonLabel();
         if (hEditCatalogSearch_) {
             SendMessageW(hEditCatalogSearch_, EM_SETCUEBANNER, TRUE,
-                         reinterpret_cast<LPARAM>(T(L"搜中/英文/别名 (Ctrl+F)", L"Search name / alias (Ctrl+F)")));
+                         reinterpret_cast<LPARAM>(T(L"搜中/英文/别名", L"Search name / alias")));
         }
         if (hEditBagSearch_) {
             SendMessageW(hEditBagSearch_, EM_SETCUEBANNER, TRUE,
@@ -2519,8 +2468,8 @@ private:
 
         if (hEditScSearch_) {
             SendMessageW(hEditScSearch_, EM_SETCUEBANNER, TRUE,
-                         reinterpret_cast<LPARAM>(T(L"搜地标 / 区域 / 类型 (Ctrl+F · Enter 开启选中)",
-                                                    L"Filter landmark / zone / kind (Ctrl+F · Enter to open)")));
+                         reinterpret_cast<LPARAM>(T(L"搜地标 / 区域 / 类型 (Enter 开启选中)",
+                                                    L"Filter landmark / zone / kind (Enter to open)")));
         }
 
         if (hEditGiveLevel_) {
@@ -2529,15 +2478,15 @@ private:
         }
         if (hEditBagSearch_) {
             SendMessageW(hEditBagSearch_, EM_SETCUEBANNER, TRUE,
-                         reinterpret_cast<LPARAM>(T(L"搜名称/词条 (Shift+Ctrl+F)", L"Filter bag (Shift+Ctrl+F)")));
+                         reinterpret_cast<LPARAM>(T(L"搜名称/词条", L"Filter bag")));
         }
         if (hEditCatalogSearch_) {
             SendMessageW(hEditCatalogSearch_, EM_SETCUEBANNER, TRUE,
-                         reinterpret_cast<LPARAM>(T(L"中/英文/武器/别名 (Ctrl+F)", L"Name / type / alias (Ctrl+F)")));
+                         reinterpret_cast<LPARAM>(T(L"中/英文/武器/别名", L"Name / type / alias")));
         }
         if (hEditAffixSearch_) {
             SendMessageW(hEditAffixSearch_, EM_SETCUEBANNER, TRUE,
-                         reinterpret_cast<LPARAM>(T(L"暴击/生命/攻击/专注 (Ctrl+F)", L"crit / health / attack (Ctrl+F)")));
+                         reinterpret_cast<LPARAM>(T(L"暴击/生命/攻击/专注", L"crit / health / attack")));
         }
         if (hEditLoadoutName_) {
             SendMessageW(hEditLoadoutName_, EM_SETCUEBANNER, TRUE,
@@ -2586,24 +2535,25 @@ private:
         // Persistent header navigation + command palette + language toggle + LAN + topmost
         hBtnTopmost_    = CreateCustomButton(hwnd_, ID_BTN_TOPMOST,     L"窗口置顶", ButtonStyle::TopmostPill);
         hBtnLang_       = CreateCustomButton(hwnd_, ID_BTN_LANG,        L"EN",       ButtonStyle::LangPill);
-        hBtnLan_        = CreateCustomButton(hwnd_, ID_BTN_LAN,         L"网页",     ButtonStyle::LanPill, nullptr, nrfw::UiSprite::IconRealmGlobe, nrfw::UiSprite::IconLanOnline);
-        hBtnCmdPalette_ = CreateCustomButton(hwnd_, ID_BTN_CMD_PALETTE, L"搜索  Ctrl+K", ButtonStyle::SearchPill, nullptr, nrfw::UiSprite::IconSearch);
-        hTabCore_       = CreateCustomButton(hwnd_, ID_TAB_CORE,        L"核心与职业", ButtonStyle::NavTab, nullptr, nrfw::UiSprite::NavTabStats);
-        hTabFinley_     = CreateCustomButton(hwnd_, ID_TAB_FINLEY,      L"世界与导航", ButtonStyle::NavTab, nullptr, nrfw::UiSprite::NavTabFinley);
-        hTabItems_      = CreateCustomButton(hwnd_, ID_TAB_ITEMS,       L"物品与背包", ButtonStyle::NavTab, nullptr, nrfw::UiSprite::NavTabInventory);
-        hTabForge_      = CreateCustomButton(hwnd_, ID_TAB_FORGE,       L"装备工坊",   ButtonStyle::NavTab, nullptr, nrfw::UiSprite::ExaltedTierCrest);
-        hTabShortcuts_  = CreateCustomButton(hwnd_, ID_TAB_SHORTCUTS,   L"小地图", ButtonStyle::NavTab, nullptr, nrfw::UiSprite::NavTabShortcuts);
-        hTabUpdates_    = CreateCustomButton(hwnd_, ID_TAB_UPDATES,     L"升级与伴侣", ButtonStyle::NavTab, nullptr, nrfw::UiSprite::NavTabSettings);
+        hBtnWickedMap_  = CreateCustomButton(hwnd_, ID_BTN_WICKEDMAP,   L"小地图",   ButtonStyle::LangPill);
+        hBtnLan_        = CreateCustomButton(hwnd_, ID_BTN_LAN,         L"网页",     ButtonStyle::LanPill, nrfw::UiSprite::IconRealmGlobe, nrfw::UiSprite::IconLanOnline);
+        hBtnCmdPalette_ = CreateCustomButton(hwnd_, ID_BTN_CMD_PALETTE, L"搜索", ButtonStyle::SearchPill, nrfw::UiSprite::IconSearch);
+        hTabCore_       = CreateCustomButton(hwnd_, ID_TAB_CORE,        L"核心与职业", ButtonStyle::NavTab, nrfw::UiSprite::NavTabStats);
+        hTabFinley_     = CreateCustomButton(hwnd_, ID_TAB_FINLEY,      L"世界与导航", ButtonStyle::NavTab, nrfw::UiSprite::NavTabFinley);
+        hTabItems_      = CreateCustomButton(hwnd_, ID_TAB_ITEMS,       L"物品与背包", ButtonStyle::NavTab, nrfw::UiSprite::NavTabInventory);
+        hTabForge_      = CreateCustomButton(hwnd_, ID_TAB_FORGE,       L"装备工坊",   ButtonStyle::NavTab, nrfw::UiSprite::ExaltedTierCrest);
+        hTabShortcuts_  = CreateCustomButton(hwnd_, ID_TAB_SHORTCUTS,   L"小地图", ButtonStyle::NavTab, nrfw::UiSprite::NavTabShortcuts);
+        hTabUpdates_    = CreateCustomButton(hwnd_, ID_TAB_UPDATES,     L"升级与伴侣", ButtonStyle::NavTab, nrfw::UiSprite::NavTabSettings);
         buttonMeta_[ID_TAB_CORE].active = true;
 
         // ---------------- Tab 0: Core & Classes ----------------
-        hToggleHp_         = CreateCustomButton(hwnd_, ID_TOGGLE_HP,         L"实时锁血",   ButtonStyle::ToggleTile, L"F1");
-        hToggleStamina_    = CreateCustomButton(hwnd_, ID_TOGGLE_STAMINA,    L"实时锁体力", ButtonStyle::ToggleTile, L"F2");
-        hToggleFocus_      = CreateCustomButton(hwnd_, ID_TOGGLE_FOCUS,      L"无限专注",   ButtonStyle::ToggleTile, L"F3");
-        hToggleInvincible_ = CreateCustomButton(hwnd_, ID_TOGGLE_INVINCIBLE, L"无敌防死",   ButtonStyle::ToggleTile, L"F4");
-        hToggleInvisible_  = CreateCustomButton(hwnd_, ID_TOGGLE_INVISIBLE,  L"隐身模式",   ButtonStyle::ToggleTile, L"F5");
-        hToggleDurability_ = CreateCustomButton(hwnd_, ID_TOGGLE_DURABILITY, L"无限耐久",   ButtonStyle::ToggleTile, L"F6");
-        hToggleFreeUpgrades_ = CreateCustomButton(hwnd_, ID_TOGGLE_FREE_UPGRADES, L"装备升级、附魔与达诺斯建造免费", ButtonStyle::ToggleTile, L"F7");
+        hToggleHp_         = CreateCustomButton(hwnd_, ID_TOGGLE_HP,         L"实时锁血",   ButtonStyle::ToggleTile);
+        hToggleStamina_    = CreateCustomButton(hwnd_, ID_TOGGLE_STAMINA,    L"实时锁体力", ButtonStyle::ToggleTile);
+        hToggleFocus_      = CreateCustomButton(hwnd_, ID_TOGGLE_FOCUS,      L"无限专注",   ButtonStyle::ToggleTile);
+        hToggleInvincible_ = CreateCustomButton(hwnd_, ID_TOGGLE_INVINCIBLE, L"无敌防死",   ButtonStyle::ToggleTile);
+        hToggleInvisible_  = CreateCustomButton(hwnd_, ID_TOGGLE_INVISIBLE,  L"隐身模式",   ButtonStyle::ToggleTile);
+        hToggleDurability_ = CreateCustomButton(hwnd_, ID_TOGGLE_DURABILITY, L"无限耐久",   ButtonStyle::ToggleTile);
+        hToggleFreeUpgrades_ = CreateCustomButton(hwnd_, ID_TOGGLE_FREE_UPGRADES, L"装备升级、附魔与达诺斯建造免费", ButtonStyle::ToggleTile);
 
         hEditLevel_     = CreateDarkEdit(hwnd_, ID_EDIT_LEVEL, L"1", ID_BTN_LEVEL_APPLY, true, 4);
         hBtnLevelApply_ = CreateCustomButton(hwnd_, ID_BTN_LEVEL_APPLY, L"应用",    ButtonStyle::PrimaryGold);
@@ -2637,12 +2587,12 @@ private:
         hBtnAllAdd10k_     = CreateCustomButton(hwnd_, ID_BTN_ALL_ADD10K,    L"全部职业 +10000 洞察", ButtonStyle::Normal);
         hBtnUnlockAll_     = CreateCustomButton(hwnd_, ID_BTN_UNLOCK_ALL,    L"解锁全部职业发现",     ButtonStyle::Normal);
 
-        hCoreBasic_    = CreateCustomButton(hwnd_, ID_CORE_BASIC,    L"生存 · F1–7", ButtonStyle::SubTab);
-        hCoreExtra_    = CreateCustomButton(hwnd_, ID_CORE_EXTRA,    L"扩展 · Num",  ButtonStyle::SubTab);
+        hCoreBasic_    = CreateCustomButton(hwnd_, ID_CORE_BASIC,    L"生存", ButtonStyle::SubTab);
+        hCoreExtra_    = CreateCustomButton(hwnd_, ID_CORE_EXTRA,    L"扩展",  ButtonStyle::SubTab);
         hCoreRates_    = CreateCustomButton(hwnd_, ID_CORE_RATES,    L"倍率调节",    ButtonStyle::SubTab);
         hCoreLoadouts_ = CreateCustomButton(hwnd_, ID_CORE_LOADOUTS, L"配装方案",    ButtonStyle::SubTab);
         for (int i = 0; i < static_cast<int>(kQolCount); ++i)
-            hQol_[static_cast<size_t>(i)] = CreateCustomButton(hwnd_, ID_QOL_FIRST + i, L"", ButtonStyle::ToggleTile, kQolKeys[static_cast<size_t>(i)]);
+            hQol_[static_cast<size_t>(i)] = CreateCustomButton(hwnd_, ID_QOL_FIRST + i, L"", ButtonStyle::ToggleTile);
         for (int i = 0; i < 3; ++i) {
             hRateEdits_[i] = CreateDarkEdit(hwnd_, ID_EDIT_RATE_FIRST + i, L"1", ID_BTN_RATE_COMMIT_FIRST + i,
                                             i == 0, i == 0 ? 2 : 18, ID_BTN_RATE_CANCEL_FIRST + i, true);
@@ -2679,12 +2629,12 @@ private:
         hBtnUnlockRecipes_ = CreateCustomButton(hwnd_, ID_BTN_UNLOCK_RECIPES, L"解锁配方", ButtonStyle::AccentTonal);
 
         // 6 Hand-Painted In-Game Category Buttons
-        hBagCatBtns_[0] = CreateCustomButton(hwnd_, ID_BAG_CAT_WORN,   L"全身", ButtonStyle::InvCatTab, nullptr, nrfw::UiSprite::CatAll,         nrfw::UiSprite::CatAll);
-        hBagCatBtns_[1] = CreateCustomButton(hwnd_, ID_BAG_CAT_GEAR,  L"装备", ButtonStyle::InvCatTab, nullptr, nrfw::UiSprite::CatGear,        nrfw::UiSprite::CatGearSelected);
-        hBagCatBtns_[2] = CreateCustomButton(hwnd_, ID_BAG_CAT_FOOD,  L"食物", ButtonStyle::InvCatTab, nullptr, nrfw::UiSprite::CatFood,        nrfw::UiSprite::CatFoodSelected);
-        hBagCatBtns_[3] = CreateCustomButton(hwnd_, ID_BAG_CAT_CONS,  L"消耗", ButtonStyle::InvCatTab, nullptr, nrfw::UiSprite::CatConsumables, nrfw::UiSprite::CatConsumablesSelected);
-        hBagCatBtns_[4] = CreateCustomButton(hwnd_, ID_BAG_CAT_CRAFT, L"材料", ButtonStyle::InvCatTab, nullptr, nrfw::UiSprite::CatCrafting,    nrfw::UiSprite::CatCraftingSelected);
-        hBagCatBtns_[5] = CreateCustomButton(hwnd_, ID_BAG_CAT_MISC,  L"杂物", ButtonStyle::InvCatTab, nullptr, nrfw::UiSprite::CatMisc,        nrfw::UiSprite::CatMiscSelected);
+        hBagCatBtns_[0] = CreateCustomButton(hwnd_, ID_BAG_CAT_WORN,   L"全身", ButtonStyle::InvCatTab, nrfw::UiSprite::CatAll,         nrfw::UiSprite::CatAll);
+        hBagCatBtns_[1] = CreateCustomButton(hwnd_, ID_BAG_CAT_GEAR,  L"装备", ButtonStyle::InvCatTab, nrfw::UiSprite::CatGear,        nrfw::UiSprite::CatGearSelected);
+        hBagCatBtns_[2] = CreateCustomButton(hwnd_, ID_BAG_CAT_FOOD,  L"食物", ButtonStyle::InvCatTab, nrfw::UiSprite::CatFood,        nrfw::UiSprite::CatFoodSelected);
+        hBagCatBtns_[3] = CreateCustomButton(hwnd_, ID_BAG_CAT_CONS,  L"消耗", ButtonStyle::InvCatTab, nrfw::UiSprite::CatConsumables, nrfw::UiSprite::CatConsumablesSelected);
+        hBagCatBtns_[4] = CreateCustomButton(hwnd_, ID_BAG_CAT_CRAFT, L"材料", ButtonStyle::InvCatTab, nrfw::UiSprite::CatCrafting,    nrfw::UiSprite::CatCraftingSelected);
+        hBagCatBtns_[5] = CreateCustomButton(hwnd_, ID_BAG_CAT_MISC,  L"杂物", ButtonStyle::InvCatTab, nrfw::UiSprite::CatMisc,        nrfw::UiSprite::CatMiscSelected);
         buttonMeta_[ID_BAG_CAT_WORN].active = true;
 
         // Scrollable 5-column visual inventory grid
@@ -2879,7 +2829,8 @@ private:
         hBtnCheckTrainer_ = CreateCustomButton(hwnd_, ID_BTN_CHECK_TRAINER, L"重新检测",     ButtonStyle::Normal);
         hBtnApplyTrainer_ = CreateCustomButton(hwnd_, ID_BTN_APPLY_TRAINER, L"更新并重启",   ButtonStyle::PrimaryGold);
         hBtnLinkTrainer_  = CreateCustomButton(hwnd_, ID_BTN_LINK_TRAINER,  L"GitHub Release", ButtonStyle::Normal);
-        hBtnQQDownload_ = CreateCustomButton(hwnd_, ID_BTN_QQ_DOWNLOAD, L"QQ 闪传", ButtonStyle::Normal);
+        hBtnQQDownload_ = CreateCustomButton(hwnd_, ID_BTN_QQ_DOWNLOAD, L"原版 QQ 闪传", ButtonStyle::Normal);
+        hBtnOfficial_ = CreateCustomButton(hwnd_, ID_BTN_OFFICIAL, L"原作者官方版", ButtonStyle::Normal);
 
         hBtnCheckZh_      = CreateCustomButton(hwnd_, ID_BTN_CHECK_ZHPATCH, L"检测更新",     ButtonStyle::Normal);
         hBtnApplyZh_      = CreateCustomButton(hwnd_, ID_BTN_APPLY_ZHPATCH, L"立即热更新",   ButtonStyle::PrimaryGold);
@@ -2905,7 +2856,7 @@ private:
 
         updateControls_ = {
             hBtnUpdSrcAuto_, hBtnUpdSrcGitHub_, hBtnUpdSrcQuark_,
-            hBtnCheckTrainer_, hBtnApplyTrainer_, hBtnLinkTrainer_, hBtnQQDownload_,
+            hBtnCheckTrainer_, hBtnApplyTrainer_, hBtnLinkTrainer_, hBtnQQDownload_, hBtnOfficial_,
             hBtnApplyZh_, hBtnZhHotReload_, hBtnLinkZh_, hBtnRefreshLocal_,
             hEditGameDir_, hBtnSaveGameDir_, hBtnOpenLan_, hBtnOpenWebStudio_,
             hBtnCopyDiag_, hBtnExportLog_, hBtnRestartAdmin_
@@ -2914,8 +2865,6 @@ private:
         ApplyFontsToControls();
         SwitchTab(ActiveTab::Core);
         LayoutControls();
-
-        std::wstring failedKeys = RegisterGlobalHotkeys();
 
         venompoolUpdater_.Initialize();
         updaterSnap_ = venompoolUpdater_.GetSnapshot();
@@ -2965,9 +2914,6 @@ private:
                     : T(L" | 未能创建联机诊断记录", L" | Could not open co-op diagnostics");
             }
 #endif
-            if (!failedKeys.empty()) {
-                extra += isEn_ ? (L" | Hotkeys in use: " + failedKeys) : (L" | 热键被占用: " + failedKeys);
-            }
             if (remoteServer_.IsRunning()) {
                 extra += isEn_
                     ? (L" | LAN :" + std::to_wstring(remoteServer_.GetPort()))
@@ -2976,9 +2922,7 @@ private:
             if (!extra.empty()) {
                 SetToast(startupBase + extra, ownersOk);
             } else {
-                SetToast(startupBase + Tr(isEn_,
-                    L"（热键 F1–F7 · 小键盘 1–6）",
-                    L" (F1–F7 · Num 1–6)"), ownersOk);
+                SetToast(startupBase, ownersOk);
             }
         } else {
             SetToast(T(L"内存引擎启动失败，请尝试以与游戏相同的权限运行",
@@ -3185,69 +3129,10 @@ private:
         SendMessageW(hEditGameDir_,   WM_SETFONT, reinterpret_cast<WPARAM>(venompoolFonts_.body), TRUE);
     }
 
-    std::wstring RegisterGlobalHotkeys() {
-        std::wstring failed;
-        auto tryReg = [&](int id, UINT vk, const wchar_t* name, UINT modifiers = MOD_NOREPEAT) {
-            if (!RegisterHotKey(hwnd_, id, modifiers, vk)) {
-                if (!failed.empty()) failed += L"/";
-                failed += name;
-            }
-        };
-        tryReg(HK_LOCK_HP,        VK_F1, L"F1");
-        tryReg(HK_LOCK_STAMINA,   VK_F2, L"F2");
-        tryReg(HK_INFINITE_FOCUS, VK_F3, L"F3");
-        tryReg(HK_INVINCIBLE,          VK_F4, L"F4");
-        tryReg(HK_INVISIBLE,           VK_F5, L"F5");
-        tryReg(HK_INFINITE_DURABILITY, VK_F6, L"F6");
-        tryReg(HK_FREE_UPGRADES,       VK_F7, L"F7", MOD_NOREPEAT);
-        hotkeysRegistered_ = true;
-        return failed;
-    }
-
-    // Leave the numeric keypad available to editors and unrelated applications.
-    void SyncNumpad(bool enable) {
-        if (enable == numpadActive_) return;
-        numpadActive_ = enable;
-        std::wstring failed;
-        for (int i = 0; i < static_cast<int>(kQolCount); ++i) {
-            if (!enable) UnregisterHotKey(hwnd_, HK_QOL_FIRST + i);
-            else if (!RegisterHotKey(hwnd_, HK_QOL_FIRST + i, MOD_NOREPEAT, VK_NUMPAD1 + i)) {
-                if (!failed.empty()) failed += L", ";
-                failed += kQolKeys[static_cast<size_t>(i)];
-            }
-        }
-        if (!failed.empty()) SetToast(std::wstring(T(L"热键已占用 ", L"Hotkeys in use ")) + failed, false);
-    }
-
-    bool WantsNumpad() const {
-        if (!snapshot_.inWorld || !snapshot_.realmWriteAllowed || !hotkeysRegistered_) return false;
-        HWND fg = GetForegroundWindow();
-        if (fg == hwnd_) {
-            wchar_t cls[32]{};
-            GetClassNameW(GetFocus(), cls, 32);
-            return lstrcmpiW(cls, L"Edit") != 0;
-        }
-        DWORD pid = 0;
-        GetWindowThreadProcessId(fg, &pid);
-        return pid && pid == snapshot_.pid;
-    }
-
-    void UnregisterGlobalHotkeys() {
-        if (!hotkeysRegistered_ || !hwnd_) return;
-        SyncNumpad(false);
-        UnregisterHotKey(hwnd_, HK_LOCK_HP);
-        UnregisterHotKey(hwnd_, HK_LOCK_STAMINA);
-        UnregisterHotKey(hwnd_, HK_INFINITE_FOCUS);
-        UnregisterHotKey(hwnd_, HK_INVINCIBLE);
-        UnregisterHotKey(hwnd_, HK_INVISIBLE);
-        UnregisterHotKey(hwnd_, HK_INFINITE_DURABILITY);
-        UnregisterHotKey(hwnd_, HK_FREE_UPGRADES);
-        hotkeysRegistered_ = false;
-    }
-
     void Shutdown() {
         if (shutdownDone_) return;
         shutdownDone_ = true;
+        wm::Stop();
         cmdPalette_.Destroy();
 #ifdef NRFW_COOP_DIAGNOSTICS
         coopTrace_.Stop();
@@ -3263,7 +3148,6 @@ private:
         framePacer_.Stop();
         if (hwnd_) {
             KillTimer(hwnd_, kRefreshTimerId);
-            UnregisterGlobalHotkeys();
         }
         venompoolUpdater_.Shutdown();
         moonknightEngine_.Stop();
@@ -3840,6 +3724,8 @@ private:
         rightX -= langBtnW + S(4);
         MoveWindow(hBtnLan_, rightX - lanBtnW, hdrMidY, lanBtnW, topBtnH, TRUE);
         rightX -= lanBtnW + S(4);
+        MoveWindow(hBtnWickedMap_, rightX - S(54), hdrMidY, S(54), topBtnH, TRUE);
+        rightX -= S(54) + S(4);
 
         const int statusW = std::clamp(cw - S(950), S(132), S(196));
         layout_.statusPill = { rightX - statusW, hdrMidY, rightX, hdrMidY + topBtnH };
@@ -4605,7 +4491,8 @@ private:
             const RECT& tc = layout_.trainerUpdCard;
             MoveWindow(hBtnApplyTrainer_, tc.right - padX - primaryW, tc.top + S(18), primaryW, primaryH, TRUE);
             MoveWindow(hBtnLinkTrainer_,  tc.right - padX - secW, tc.bottom - S(10) - secH, secW, secH, TRUE);
-            MoveWindow(hBtnQQDownload_, tc.right - padX - secW - S(102), tc.bottom - S(10) - secH, S(96), secH, TRUE);
+            MoveWindow(hBtnQQDownload_, tc.right - padX - secW - S(110), tc.bottom - S(10) - secH, S(104), secH, TRUE);
+            MoveWindow(hBtnOfficial_, tc.right - padX - secW - S(220), tc.bottom - S(10) - secH, S(104), secH, TRUE);
         }
         if (layout_.zhUpdCard.right > layout_.zhUpdCard.left + 2 * padX) {
             const RECT& zc = layout_.zhUpdCard;
@@ -5601,16 +5488,16 @@ private:
             } else if (busy) {
                 buttonMeta_[ID_BTN_APPLY_TRAINER].style = ButtonStyle::Normal;
                 SetButtonTitleAndEnabled(ID_BTN_APPLY_TRAINER, hBtnApplyTrainer_, UpdatePhaseBadge(t, isEn_), false);
-            } else if (useQuark || !t.directDownloadReady) {
+            } else if (!t.directDownloadReady) { // 本版只在 GitHub 发布，没有网盘
                 buttonMeta_[ID_BTN_APPLY_TRAINER].style = t.updateAvailable ? ButtonStyle::PrimaryGold : ButtonStyle::Normal;
-                SetButtonTitleAndEnabled(ID_BTN_APPLY_TRAINER, hBtnApplyTrainer_, T(L"前往夸克网盘", L"Quark Drive"), !t.externalUrl.empty());
+                SetButtonTitleAndEnabled(ID_BTN_APPLY_TRAINER, hBtnApplyTrainer_, T(L"前往 GitHub", L"Open GitHub"), !t.externalUrl.empty());
             } else {
                 buttonMeta_[ID_BTN_APPLY_TRAINER].style = t.updateAvailable ? ButtonStyle::PrimaryGold : ButtonStyle::Normal;
                 SetButtonTitleAndEnabled(ID_BTN_APPLY_TRAINER, hBtnApplyTrainer_, T(L"更新并重启", L"Update & Restart"), t.updateAvailable);
             }
-            SetButtonTitleAndEnabled(ID_BTN_QQ_DOWNLOAD, hBtnQQDownload_, T(L"QQ 闪传", L"QQ File"), true);
-            SetButtonTitleAndEnabled(ID_BTN_LINK_TRAINER, hBtnLinkTrainer_,
-                                     useQuark ? T(L"复制网盘链接", L"Copy Quark URL") : T(L"GitHub Release", L"GitHub Release"), true);
+            SetButtonTitleAndEnabled(ID_BTN_QQ_DOWNLOAD, hBtnQQDownload_, T(L"原版 QQ 闪传", L"Official QQ"), true);
+            SetButtonTitleAndEnabled(ID_BTN_OFFICIAL, hBtnOfficial_, T(L"原作者官方版", L"Official build"), true);
+            SetButtonTitleAndEnabled(ID_BTN_LINK_TRAINER, hBtnLinkTrainer_, L"GitHub Release", true);
         }
 
         // ZH Patch primary CTA + secondary link
@@ -5886,7 +5773,6 @@ private:
 
     void OnRenderFrame() {
         if (!hwnd_ || shutdownDone_) return;
-        SyncNumpad(WantsNumpad());
 
         const double nowSec = NowQpcSeconds();
         const float dt = (lastFrameQpcSec_ > 0.0)
@@ -6106,10 +5992,14 @@ private:
             (next.qol.ignoreItemReqsAvailable != snapshot_.qol.ignoreItemReqsAvailable) ||
             (next.qol.forceTornDrops != snapshot_.qol.forceTornDrops) ||
             (next.qol.forceTornDropsAvailable != snapshot_.qol.forceTornDropsAvailable) ||
-            (next.qol.losslessFishing != snapshot_.qol.losslessFishing) ||
-            (next.qol.losslessFishingAvailable != snapshot_.qol.losslessFishingAvailable) ||
             (next.qol.rareOnlyFishing != snapshot_.qol.rareOnlyFishing) ||
             (next.qol.rareOnlyFishingAvailable != snapshot_.qol.rareOnlyFishingAvailable) ||
+            (next.qol.perfectGather != snapshot_.qol.perfectGather) ||
+            (next.qol.perfectGatherAvailable != snapshot_.qol.perfectGatherAvailable) ||
+            (next.qol.autoParry != snapshot_.qol.autoParry) ||
+            (next.qol.autoParryAvailable != snapshot_.qol.autoParryAvailable) ||
+            (next.qol.autoDodge != snapshot_.qol.autoDodge) ||
+            (next.qol.autoDodgeAvailable != snapshot_.qol.autoDodgeAvailable) ||
             (next.qol.instagib != snapshot_.qol.instagib) ||
             (next.qol.instagibAvailable != snapshot_.qol.instagibAvailable) ||
             (next.qol.weightless != snapshot_.qol.weightless) ||
@@ -6523,45 +6413,45 @@ private:
         };
         switch (controlId) {
             case ID_TOGGLE_HP:
-                logToggle(L"F1 LockHP", !latest.lockHp);
+                logToggle(L"LockHP", !latest.lockHp);
                 if (!moonknightEngine_.SetLockHp(latest.worldRevision, !latest.lockHp)) return;
                 break;
             case ID_TOGGLE_STAMINA:
-                logToggle(L"F2 LockStamina", !latest.lockStamina);
+                logToggle(L"LockStamina", !latest.lockStamina);
                 if (!moonknightEngine_.SetLockStamina(latest.worldRevision, !latest.lockStamina)) return;
                 break;
             case ID_TOGGLE_FOCUS:
-                logToggle(L"F3 InfiniteFocus", !latest.infiniteFocus);
+                logToggle(L"InfiniteFocus", !latest.infiniteFocus);
                 if (!moonknightEngine_.SetInfiniteFocus(latest.worldRevision, !latest.infiniteFocus)) return;
                 break;
             case ID_TOGGLE_INVINCIBLE:
-                logToggle(L"F4 Invincible", !latest.invincible);
+                logToggle(L"Invincible", !latest.invincible);
                 if (!moonknightEngine_.SetInvincible(latest.worldRevision, !latest.invincible)) return;
                 break;
             case ID_TOGGLE_INVISIBLE:
-                logToggle(L"F5 Invisible", !latest.invisible);
+                logToggle(L"Invisible", !latest.invisible);
                 if (!moonknightEngine_.SetInvisible(latest.worldRevision, !latest.invisible)) return;
                 break;
             case ID_TOGGLE_DURABILITY:
-                logToggle(L"F6 InfiniteDurability", !latest.infiniteDurability);
+                logToggle(L"InfiniteDurability", !latest.infiniteDurability);
                 if (!moonknightEngine_.SetInfiniteDurability(latest.worldRevision, !latest.infiniteDurability)) return;
                 break;
             case ID_TOGGLE_FREE_UPGRADES: {
                 if (latest.freeUpgradesRestorePending) {
-                    SetToast(T(L"F7 还原未完成，请暂停交易。若持续失败，请重启游戏。",
-                               L"F7 restoration pending. Pause purchases and restart the game if this persists."), false);
+                    SetToast(T(L"免费升级还原未完成，请暂停交易。若持续失败，请重启游戏。",
+                               L"Free upgrades restoration pending. Pause purchases and restart the game if this persists."), false);
                     break;
                 }
                 if (!latest.freeUpgradesAvailable && !latest.freeUpgrades && !latest.freeUpgradesStarting) {
                     SetToast(latest.freeUpgradesUnsupportedBuild
-                        ? T(L"F7 暂不支持当前游戏版本，升级、附魔和建造仍会收费。",
-                            L"F7 does not support this game build. Normal costs still apply.")
-                        : T(L"F7 暂不可用，请进入受支持的离线单人王国",
-                            L"F7 unavailable. Enter a supported offline realm."), false);
+                        ? T(L"免费升级暂不支持当前游戏版本，升级、附魔和建造仍会收费。",
+                            L"Free upgrades do not support this game build. Normal costs still apply.")
+                        : T(L"免费升级暂不可用，请进入受支持的离线单人王国",
+                            L"Free upgrades unavailable. Enter a supported offline realm."), false);
                     break;
                 }
                 const bool target = !latest.freeUpgrades && !latest.freeUpgradesStarting;
-                logToggle(L"F7 FreeUpgrades", target);
+                logToggle(L"FreeUpgrades", target);
                 // The engine reports the result once the game state has been checked.
                 if (!moonknightEngine_.SetFreeUpgrades(latest.worldRevision, target)) return;
                 break;
@@ -6764,7 +6654,6 @@ private:
         const int id = LOWORD(wParam);
         const int code = HIWORD(wParam);
 
-        if (code == EN_SETFOCUS) SyncNumpad(false);
         if (code == EN_KILLFOCUS && id >= ID_EDIT_RATE_FIRST && id < ID_EDIT_RATE_FIRST + 3) {
             FinishRateEdit(id - ID_EDIT_RATE_FIRST, false);
             return;
@@ -6905,6 +6794,9 @@ private:
                                : L"已切换界面语言为简体中文（已保存偏好）", true);
                 break;
             }
+            case ID_BTN_WICKEDMAP:
+                OpenWickedMapSettings();
+                break;
             case ID_BTN_LAN:
             case ID_BTN_OPEN_LAN: {
                 OpenOrFocusLanDialog();
@@ -7654,13 +7546,11 @@ private:
                 break;
             }
             case ID_BTN_APPLY_TRAINER: {
-                const bool useQuark = (updaterSnap_.effectiveRoute == nrfw::NetworkRoute::DomesticQuark) ||
-                                      !updaterSnap_.trainer.directDownloadReady;
-                if (useQuark) {
+                if (!updaterSnap_.trainer.directDownloadReady) {
                     if (venompoolUpdater_.OpenExternalDownloadLink(nrfw::UpdateChannel::Trainer)) {
-                        SetToast(T(L"已在默认浏览器打开修改器夸克网盘页面", L"Opened Trainer Quark Drive page"), true);
+                        SetToast(T(L"已在默认浏览器打开 GitHub 发布页", L"Opened the GitHub release page"), true);
                     } else {
-                        SetToast(T(L"打开夸克网盘链接失败", L"Failed to open Quark Drive link"), false);
+                        SetToast(T(L"打开 GitHub 发布页失败", L"Failed to open the GitHub release page"), false);
                     }
                 } else if (updaterSnap_.trainer.updateAvailable) {
                     if (!venompoolUpdater_.StartTrainerSelfUpdateAsync()) {
@@ -7673,14 +7563,16 @@ private:
                 if (reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd_, L"open", L"https://qfile.qq.com/q/HEeMhTzJOW", nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
                     SetToast(T(L"无法打开 QQ 闪传链接", L"Could not open QQ File"), false);
                 break;
+            case ID_BTN_OFFICIAL: { // 原作者的官方下载地址：国内线路开夸克网盘，其他开 GitHub
+                const wchar_t* url = updaterSnap_.effectiveRoute == nrfw::NetworkRoute::DomesticQuark
+                    ? moonknight_venompool::provenance::kOfficialQuarkUrlW : moonknight_venompool::provenance::kOfficialGitHubRepoW;
+                const bool ok = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd_, L"open", url, nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+                SetToast(ok ? T(L"已打开原作者 MoonKnight 的官方版下载页（不含小地图等改动）", L"Opened MoonKnight's official build page (without this edition's changes)")
+                            : T(L"无法打开浏览器", L"Could not open the browser"), ok);
+                break;
+            }
             case ID_BTN_LINK_TRAINER: {
-                const bool useQuark = (updaterSnap_.effectiveRoute == nrfw::NetworkRoute::DomesticQuark);
-                if (useQuark) {
-                    const std::wstring u = !updaterSnap_.trainer.externalUrl.empty()
-                        ? updaterSnap_.trainer.externalUrl : L"https://pan.quark.cn/s/f2975fac53da";
-                    CopyPlainTextToClipboard(u);
-                    SetToast(T(L"已复制修改器夸克网盘链接（免提取码）", L"Copied Trainer Quark Drive URL"), true);
-                } else if (venompoolUpdater_.OpenGitHubReleaseLink(nrfw::UpdateChannel::Trainer)) {
+                if (venompoolUpdater_.OpenGitHubReleaseLink(nrfw::UpdateChannel::Trainer)) {
                     SetToast(T(L"已在默认浏览器打开修改器 GitHub Release 页面", L"Opened Trainer GitHub Release"), true);
                 }
                 break;
@@ -7775,28 +7667,6 @@ private:
                 break;
             default:
                 break;
-        }
-    }
-
-    void OnHotKey(WPARAM wParam) {
-        if (wParam >= HK_QOL_FIRST && wParam < HK_QOL_FIRST + static_cast<WPARAM>(kQolCount)) {
-            if (WantsNumpad()) {
-                const int idx = static_cast<int>(wParam) - HK_QOL_FIRST;
-                moonknightEngine_.AppendDiagnosticLog("UI", "INFO", L"Hotkey QoL #" + std::to_wstring(idx));
-                ToggleQolIndex(idx);
-            }
-            return;
-        }
-        const int hk = static_cast<int>(wParam);
-        switch (hk) {
-            case HK_LOCK_HP:             moonknightEngine_.AppendDiagnosticLog("UI", "INFO", L"Hotkey F1 LockHP"); ToggleFeature(ID_TOGGLE_HP); break;
-            case HK_LOCK_STAMINA:        moonknightEngine_.AppendDiagnosticLog("UI", "INFO", L"Hotkey F2 LockStamina"); ToggleFeature(ID_TOGGLE_STAMINA); break;
-            case HK_INFINITE_FOCUS:      moonknightEngine_.AppendDiagnosticLog("UI", "INFO", L"Hotkey F3 InfiniteFocus"); ToggleFeature(ID_TOGGLE_FOCUS); break;
-            case HK_INVINCIBLE:          moonknightEngine_.AppendDiagnosticLog("UI", "INFO", L"Hotkey F4 Invincible"); ToggleFeature(ID_TOGGLE_INVINCIBLE); break;
-            case HK_INVISIBLE:           moonknightEngine_.AppendDiagnosticLog("UI", "INFO", L"Hotkey F5 Invisible"); ToggleFeature(ID_TOGGLE_INVISIBLE); break;
-            case HK_INFINITE_DURABILITY: moonknightEngine_.AppendDiagnosticLog("UI", "INFO", L"Hotkey F6 InfiniteDurability"); ToggleFeature(ID_TOGGLE_DURABILITY); break;
-            case HK_FREE_UPGRADES:       moonknightEngine_.AppendDiagnosticLog("UI", "INFO", L"Hotkey F7 FreeUpgrades"); ToggleFeature(ID_TOGGLE_FREE_UPGRADES); break;
-            default: break;
         }
     }
 
@@ -8022,11 +7892,11 @@ private:
         if (target == nrfw::AccessMode::RiskAll && snapshot_.accessMode != nrfw::AccessMode::RiskAll) {
             const wchar_t* title = T(L"启用风险模式？", L"Enable Risk Mode?");
             const wchar_t* body = T(
-                L"风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，F7 仍限本地单人王国。\n\n"
+                L"风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，免费升级仍限本地单人王国。\n\n"
                 L"启用后可能导致联机不同步、回滚、掉线、崩溃或存档异常，风险由玩家自行承担。\n"
                 L"该设置仅在本次运行有效，重启修改器后自动恢复默认。\n\n"
                 L"确定要切换到「风险模式」吗？",
-                L"Risk Mode relaxes write restrictions in co-op or unverified sessions. On builds 37072 and 37081, F7 still requires a local solo realm.\n\n"
+                L"Risk Mode relaxes write restrictions in co-op or unverified sessions. On builds 37072 and 37081, free upgrades still require a local solo realm.\n\n"
                 L"Risk Mode can cause desync, rollbacks, disconnects, crashes, or save corruption. You assume all risk.\n"
                 L"Restarting the trainer restores the default mode.\n\n"
                 L"Switch to Risk Mode?");
@@ -8284,8 +8154,8 @@ private:
             }
 
             RECT footRc = { rc.left + S(14), rc.bottom - S(19), rc.right - S(14), rc.bottom - S(3) };
-            DrawTextStyled(hdc, T(L"本地 loadouts.json 持久化 · 与网页/手机端互通 · Ctrl+K 快捷切换",
-                                  L"Saved to local loadouts.json · Shared with Web/Mobile · Ctrl+K quick swap"),
+            DrawTextStyled(hdc, T(L"本地 loadouts.json 持久化 · 与网页/手机端互通 · 搜索框可快速切换",
+                                  L"Saved to local loadouts.json · Shared with Web/Mobile · Quick swap from Search"),
                            footRc, venompoolFonts_.small, kTextMutedLift, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
             return;
         }
@@ -8414,7 +8284,7 @@ private:
         }
 
         RECT footRc = { rc.left + S(14), rc.bottom - S(19), rc.right - S(14), rc.bottom - S(3) };
-        std::wstring coop = T(L"F1–F6 仅本人 · 可能回滚或不同步", L"F1–F6 self only · May roll back or desync");
+        std::wstring coop = T(L"生存开关仅本人 · 可能回滚或不同步", L"Survival toggles self only · May roll back or desync");
         if (snapshot_.rosterPending) {
             coop = T(L"成员变化中 · 仅本人，可能回滚或不同步", L"Roster changing · Self only, rollback possible");
         } else if (snapshot_.predictionLead) {
@@ -8426,14 +8296,14 @@ private:
                 L"Gather uses whole numbers in solo play · XP and Insight step by 0.05×")
             : coreSubTab_ == CoreSubTab::Extra
             ? (snapshot_.coopAvailable
-                ? T(L"主机和队友均限 F1–F6，F7 和扩展仅限单人", L"Hosts and guests · F1–F6 only. F7 and extras require solo play.")
-                : T(L"离线单人 · 开启 Num Lock 后使用小键盘 1–7", L"Offline solo · Enable Num Lock for Num 1–7"))
+                ? T(L"主机和队友只能用生存开关，免费升级和扩展仅限单人", L"Hosts and guests · Survival toggles only. Free upgrades and extras require solo play.")
+                : T(L"仅限离线单人 · 点击开关", L"Offline solo · Click to toggle"))
             : snapshot_.pendingToggleMask
-            ? T(L"… 表示尚未在两帧确认，再按对应热键可取消", L"… Awaiting both frames. Press again to cancel.")
+            ? T(L"… 表示尚未在两帧确认，再点一次可取消", L"… Awaiting both frames. Click again to cancel.")
             : snapshot_.coopAvailable
             ? coop.c_str()
-            : T(L"F7 仅限离线单人，免材料和金钱，关闭或退出后恢复原价",
-                              L"F7 · Offline solo only · Includes Danos projects"),
+            : T(L"免费升级仅限离线单人，免材料和金钱，关闭或退出后恢复原价",
+                              L"Free upgrades · Offline solo only · Includes Danos projects"),
                        footRc, venompoolFonts_.small, kTextMutedLift, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
 
@@ -8507,10 +8377,12 @@ private:
             { L"无限韧性",       L"Infinite Poise",  q.infinitePoise,   q.infinitePoiseAvailable },
             { L"无视装备需求",   L"Ignore Item Req", q.ignoreItemReqs,  q.ignoreItemReqsAvailable },
             { L"必掉撕裂物",     L"Force Torn Drop", q.forceTornDrops,  q.forceTornDropsAvailable },
-            { L"无损钓鱼",       L"Lossless Fish",   q.losslessFishing, q.losslessFishingAvailable },
             { L"仅钓稀有鱼",     L"Rare-Only Fish",  q.rareOnlyFishing, q.rareOnlyFishingAvailable },
             { L"秒杀(单人慎用)", L"Instagib(Solo!)", q.instagib,        q.instagibAvailable },
             { L"零负重(轻滚)",   L"Zero Weight",     q.weightless,      q.weightlessAvailable },
+            { L"采集钓鱼必完美", L"Perfect Gather",  q.perfectGather,   q.perfectGatherAvailable },
+            { L"近战自动弹反",   L"Auto Parry",      q.autoParry,       q.autoParryAvailable },
+            { L"远程自动闪避",   L"Auto Dodge",      q.autoDodge,       q.autoDodgeAvailable },
         }};
     }
 
@@ -8793,10 +8665,12 @@ private:
             case 0: q.infinitePoise = next; break;
             case 1: q.ignoreItemReqs = next; break;
             case 2: q.forceTornDrops = next; break;
-            case 3: q.losslessFishing = next; break;
-            case 4: q.rareOnlyFishing = next; break;
-            case 5: q.instagib = next; break;
-            case 6: q.weightless = next; break;
+            case 3: q.rareOnlyFishing = next; break;
+            case 4: q.instagib = next; break;
+            case 5: q.weightless = next; break;
+            case 6: q.perfectGather = next; break;
+            case 7: q.autoParry = next; break;
+            case 8: q.autoDodge = next; break;
             default: return;
         }
         moonknightEngine_.AppendDiagnosticLog(
@@ -8973,11 +8847,15 @@ private:
         auto addTab = [&](const char* id, const wchar_t* zh, const wchar_t* en, const wchar_t* kw, const wchar_t* badge, ActiveTab t) {
             cmds.push_back({ id, L"页面", L"Tab", zh, en, L"切换页面", L"Switch tab", kw, badge, [this, t]() { SwitchTab(t); } });
         };
-        addTab("tab_core",    L"核心与职业", L"Core & Combat",     L"core combat stats class f1 qol",     L"Ctrl+1", ActiveTab::Core);
-        addTab("tab_finley",  L"世界与导航", L"World & Nav",       L"finley world map whisper radar shortcut 芬利 地图 雷达 捷径", L"Ctrl+2", ActiveTab::Finley);
-        addTab("tab_items",   L"物品与背包", L"Items & Bag",       L"items bag spawn material food 物品 背包 刷物 材料", L"Ctrl+3", ActiveTab::Items);
-        addTab("tab_forge",   L"装备工坊",   L"Forge Studio",      L"forge gear customizer rune gem affix 装备 定制 工坊 符文 宝石", L"Ctrl+4", ActiveTab::Forge);
-        addTab("tab_updates", L"升级与伴侣", L"Updates & Companion", L"update lan qr web studio zh",      L"Ctrl+5", ActiveTab::Updates);
+        addTab("tab_core",    L"核心与职业", L"Core & Combat",     L"core combat stats class qol",     L"", ActiveTab::Core);
+        addTab("tab_finley",  L"世界与导航", L"World & Nav",       L"finley world map whisper radar shortcut 芬利 地图 雷达 捷径", L"", ActiveTab::Finley);
+        addTab("tab_items",   L"物品与背包", L"Items & Bag",       L"items bag spawn material food 物品 背包 刷物 材料", L"", ActiveTab::Items);
+        addTab("tab_forge",   L"装备工坊",   L"Forge Studio",      L"forge gear customizer rune gem affix 装备 定制 工坊 符文 宝石", L"", ActiveTab::Forge);
+        addTab("tab_updates", L"升级与伴侣", L"Updates & Companion", L"update lan qr web studio zh",      L"", ActiveTab::Updates);
+        cmds.push_back({ "wickedmap_settings", L"小地图", L"Map", L"小地图设置", L"Map settings", L"打开设置", L"Open settings",
+                         L"小地图 地图 xiaoditu map wickedmap", L"", [this]() { OpenWickedMapSettings(); } });
+        cmds.push_back({ "wickedmap_toggle", L"小地图", L"Map", L"显示或隐藏小地图", L"Show or hide the map", L"切换显示", L"Toggle",
+                         L"小地图 地图 xiaoditu map wickedmap", L"", []() { wm::Toggle(); } });
         cmds.push_back({ "tab_radar", L"导航", L"Nav",
                          L"打开附近捷径雷达", L"Open Nearby Shortcuts Radar",
                          L"切换至世界与导航 · 附近捷径", L"Switch to World & Nav · Shortcuts",
@@ -8992,7 +8870,7 @@ private:
                          [this]() { RequestSwitchAccessMode(nrfw::AccessMode::ReadOnly); } });
         cmds.push_back({ "access_risk", L"模式", L"Mode",
                          L"切换风险模式", L"Switch to Risk Mode",
-                         L"风险自负，37072 和 37081 的 F7 仍限本地单人", L"At your own risk. F7 on 37072 and 37081 requires local solo play.",
+                         L"风险自负，37072 和 37081 的免费升级仍限本地单人", L"At your own risk. Free upgrades on 37072 and 37081 require local solo play.",
                          L"risk mode override unlock all 风险 解锁 全部", L"RISK",
                          [this]() { RequestSwitchAccessMode(nrfw::AccessMode::RiskAll); } });
         cmds.push_back({ "access_default", L"模式", L"Mode",
@@ -9001,7 +8879,7 @@ private:
                          L"default auto detect 默认 自动", L"AUTO",
                          [this]() { RequestSwitchAccessMode(nrfw::AccessMode::Default); } });
 
-        // 2. F1-F7 Toggles (never F8/F9!)
+        // 2. Survival toggles
         auto forSession = [this, revision = snapshot_.worldRevision](auto fn) {
             return [this, revision, fn]() {
                 if (revision != snapshot_.worldRevision) {
@@ -9012,15 +8890,15 @@ private:
             };
         };
         auto addHk = [&](const char* id, const wchar_t* zh, const wchar_t* en, const wchar_t* kw, const wchar_t* hk, int ctrlId) {
-            cmds.push_back({ id, L"热键开关", L"Toggle", zh, en, L"开启/关闭", L"Toggle", kw, hk, forSession([this, ctrlId]() { ToggleFeature(ctrlId); }) });
+            cmds.push_back({ id, L"开关", L"Toggle", zh, en, L"开启/关闭", L"Toggle", kw, hk, forSession([this, ctrlId]() { ToggleFeature(ctrlId); }) });
         };
-        addHk("hk_hp",   L"实时锁血",   L"Lock HP",         L"hp health god",  L"F1", ID_TOGGLE_HP);
-        addHk("hk_sta",  L"实时锁体力", L"Lock Stamina",    L"stamina sta",    L"F2", ID_TOGGLE_STAMINA);
-        addHk("hk_foc",  L"无限专注",   L"Infinite Focus",  L"focus mana foc", L"F3", ID_TOGGLE_FOCUS);
-        addHk("hk_inv",  L"无敌防死",   L"Invincible",      L"invincible god", L"F4", ID_TOGGLE_INVINCIBLE);
-        addHk("hk_invs", L"隐身模式",   L"Invisibility",    L"invisible stealth", L"F5", ID_TOGGLE_INVISIBLE);
-        addHk("hk_dur",  L"无限耐久",   L"Infinite Durability", L"durability repair", L"F6", ID_TOGGLE_DURABILITY);
-        if (snapshot_.realmWriteAllowed) addHk("hk_f7",   L"升级附魔建造免费", L"Free Upgrades & Danos", L"free upgrade enchant danos", L"F7", ID_TOGGLE_FREE_UPGRADES);
+        addHk("hk_hp",   L"实时锁血",   L"Lock HP",         L"hp health god",  L"", ID_TOGGLE_HP);
+        addHk("hk_sta",  L"实时锁体力", L"Lock Stamina",    L"stamina sta",    L"", ID_TOGGLE_STAMINA);
+        addHk("hk_foc",  L"无限专注",   L"Infinite Focus",  L"focus mana foc", L"", ID_TOGGLE_FOCUS);
+        addHk("hk_inv",  L"无敌防死",   L"Invincible",      L"invincible god", L"", ID_TOGGLE_INVINCIBLE);
+        addHk("hk_invs", L"隐身模式",   L"Invisibility",    L"invisible stealth", L"", ID_TOGGLE_INVISIBLE);
+        addHk("hk_dur",  L"无限耐久",   L"Infinite Durability", L"durability repair", L"", ID_TOGGLE_DURABILITY);
+        if (snapshot_.realmWriteAllowed) addHk("hk_f7",   L"升级附魔建造免费", L"Free Upgrades & Danos", L"free upgrade enchant danos", L"", ID_TOGGLE_FREE_UPGRADES);
 
         if (snapshot_.writeAllowed) {
             cmds.push_back({
@@ -9103,9 +8981,12 @@ private:
                     "qol_" + std::to_string(i), L"扩展功能", L"Extras",
                     qols[static_cast<size_t>(i)].zh, qols[static_cast<size_t>(i)].en,
                     L"离线单人", L"Offline solo",
-                    (i == 6) ? L"qol toggle numpad weightless zero weight 零负重 轻滚 体验增强"
-                             : L"qol toggle numpad 小键盘 体验增强",
-                    kQolKeys[static_cast<size_t>(i)],
+                    (i == 5) ? L"qol toggle weightless zero weight 零负重 轻滚 体验增强"
+                             : (i == 6) ? L"qol toggle perfect gather mining woodcutting digging fishing 采矿 伐木 挖掘 钓鱼 完美 小游戏"
+                             : (i == 7) ? L"qol toggle auto parry melee deflect riposte 自动 弹反 招架 近战"
+                             : (i == 8) ? L"qol toggle auto dodge roll projectile arrow 自动 闪避 翻滚 远程 弓箭 投射物"
+                             : L"qol toggle 体验增强",
+                    L"",
                     [this, i, revision = snapshot_.worldRevision]() { if (revision == snapshot_.worldRevision) ToggleQolIndex(i); }
                 });
             }
@@ -9366,6 +9247,13 @@ private:
         req.count = 1;
         if (!RequestCatalogGrant(req)) return;
         SetToast((isEn_ ? L"★ Requested: " : L"★ 已请求发放: ") + std::wstring(ItemDisplayName(cat)), true);
+    }
+
+    // 不息伴侣（非官方版）新增：小地图在自己的线程里运行，演示模式不启动。
+    void OpenWickedMapSettings() {
+        if (wickedMapReady_) wm::OpenSettings();
+        else SetToast(cliOpts_.demoMode ? T(L"演示模式不启动小地图", L"The map is off in demo mode")
+                                        : T(L"小地图没有启动成功，修改器其他功能不受影响", L"The map failed to start"), false);
     }
 
     void ToggleCommandPalette() {
@@ -10161,7 +10049,7 @@ private:
             const std::wstring sz = FormatPkgSizeW(st.packageSizeBytes);
             if (!sz.empty()) metaLine += L"  ·  " + sz;
         } else if (st.channel == nrfw::UpdateChannel::Trainer) {
-            metaLine = L"NRFW_OpenBeta_Trainer_v" + (st.remoteVersion.empty() ? std::wstring(nrfw::kTrainerVersion) : st.remoteVersion) + L".exe";
+            metaLine = L"WickedCompanion_v" + (st.remoteVersion.empty() ? std::wstring(nrfw::kWickedMapEditionVersion) : st.remoteVersion) + L"_unofficial.exe";
         } else {
             metaLine = L"version.dll + runtime_patch_delta.json";
         }
@@ -10207,7 +10095,7 @@ private:
         RECT footLine = { inL, cardRc.bottom - S(42), cardRc.right - padX, cardRc.bottom - S(41) };
         FillSolidRect(hdc, footLine, RGB(0x27, 0x23, 0x1E));
         std::wstring footTxt;
-        if (updaterSnap_.effectiveRoute == nrfw::NetworkRoute::DomesticQuark) {
+        if (st.channel == nrfw::UpdateChannel::ZhPatch && updaterSnap_.effectiveRoute == nrfw::NetworkRoute::DomesticQuark) {
             footTxt = T(L"国内夸克永久网盘（免提取码·同步最新）", L"Permanent Quark Drive link (no passcode)");
         } else if (st.packageSha256.size() >= 24) {
             footTxt = L"SHA-256: " + st.packageSha256.substr(0, 14) + L"…" + st.packageSha256.substr(st.packageSha256.size() - 8);
@@ -10218,7 +10106,7 @@ private:
                 ? T(L"支持校验后自动关闭并重启为新版", L"Auto-closes and restarts into new version")
                 : T(L"纯词库更新免关游戏，自动 F9 热重载", L"JSON-only updates hot-reload live via F9");
         }
-        const int footerInset = st.channel == nrfw::UpdateChannel::Trainer ? 244 : 142;
+        const int footerInset = st.channel == nrfw::UpdateChannel::Trainer ? 362 : 142;
         DrawTextStyled(hdc, footTxt.c_str(), { inL, cardRc.bottom - S(36), cardRc.right - S(footerInset), cardRc.bottom - S(10) },
                        venompoolFonts_.small, kTextMuted, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
@@ -10256,12 +10144,12 @@ private:
 
         if (overlapsDirty(layout_.trainerUpdCard)) {
             const std::wstring extra = updaterSnap_.trainer.updateAvailable
-                ? ((updaterSnap_.effectiveRoute == nrfw::NetworkRoute::DomesticQuark || !updaterSnap_.trainer.directDownloadReady)
-                    ? T(L"检测到新版本，点击右侧前往官方夸克网盘下载最新版", L"New version ready — open Quark Drive to download")
-                    : T(L"点击后下载官方安装包并校验 SHA-256，自动关闭并重启", L"Downloads official installer, verifies SHA-256, and restarts"))
+                ? (!updaterSnap_.trainer.directDownloadReady
+                    ? T(L"检测到新版本，点击右侧打开 GitHub 发布页下载", L"New version ready — open GitHub to download")
+                    : T(L"点击后下载不息伴侣安装包并校验 SHA-256，自动关闭并重启", L"Downloads this edition's build, verifies SHA-256, and restarts"))
                 : L"";
             PaintUpdateChannelCard(hdc, layout_.trainerUpdCard, layout_.trainerProgTrack, layout_.trainerChangelogBox,
-                                   T(L"修改器本体", L"Trainer"),
+                                   T(L"不息伴侣（非官方）", L"Wicked Companion (unofficial)"),
                                    updaterSnap_.trainer, extra);
         }
 
@@ -10569,18 +10457,11 @@ private:
                 xCursor = dRc.right + S(5);
             }
 
-            // Quiet borderless hotkey chip
-            const int hkPadY = (h <= S(24)) ? S(3) : S(5);
-            const bool extra = id >= ID_QOL_FIRST && id < ID_QOL_FIRST + static_cast<int>(kQolCount);
-            RECT hkRc = { xCursor, hkPadY, xCursor + S(extra ? 48 : 28), h - hkPadY };
-            DrawRoundRect(hdc, hkRc, S(4), LerpColor(RGB(0x1E, 0x1B, 0x18), kAccentGoldDim, tt), CLR_INVALID, 0);
-            DrawTextStyled(hdc, meta.pending ? L"..." : meta.hotkeyLabel ? meta.hotkeyLabel : L"", hkRc, venompoolFonts_.monoBold,
-                           LerpColor(kTextMuted, kAccentGold, tt), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
             const int swW = S(34), swH = S(17);
             RECT swRc = { w - S(10) - swW, (h - swH) / 2, w - S(10), (h + swH) / 2 };
-            RECT lblRc = { hkRc.right + S(8), 0, swRc.left - S(6), h };
-            DrawTextStyled(hdc, meta.title.c_str(), lblRc, meta.active ? venompoolFonts_.bodyBold : venompoolFonts_.body,
+            RECT lblRc = { xCursor + S(3), 0, swRc.left - S(6), h };
+            const std::wstring tileText = meta.pending ? meta.title + L" …" : meta.title;
+            DrawTextStyled(hdc, tileText.c_str(), lblRc, meta.active ? venompoolFonts_.bodyBold : venompoolFonts_.body,
                            disabled ? kTextMuted : id == ID_QOL_FIRST + kQolInstagibIndex ? kTextAlert : LerpColor(kTextSecondary, kTextPrimary, std::max(tt, ht * 0.6f)),
                            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
@@ -12053,9 +11934,6 @@ private:
                 }
                 return 0;
 
-            case WM_HOTKEY:
-                OnHotKey(wParam);
-                return 0;
 
             case WM_COMMAND:
                 OnCommand(wParam);
@@ -12505,7 +12383,6 @@ private:
     bool isEn_ = false;
     bool titleShowsUpdate_ = false;
     bool alwaysOnTop_ = false;
-    bool hotkeysRegistered_ = false;
     bool shutdownDone_ = false;
     bool statusPillHovered_ = false;
     bool levelAutoSynced_ = false;
@@ -12646,6 +12523,8 @@ private:
     HWND hBtnTopmost_    = nullptr;
     HWND hBtnLang_       = nullptr;
     HWND hBtnLan_        = nullptr;
+    HWND hBtnWickedMap_  = nullptr;
+    bool wickedMapReady_ = false;
     HWND hBtnCmdPalette_ = nullptr;
     HWND hTabCore_       = nullptr;
     HWND hTabFinley_     = nullptr;
@@ -12690,7 +12569,6 @@ private:
     int rateHoverChipRow_ = -1;
     int rateHoverChipIdx_ = -1;
     std::array<HWND, kQolCount> hQol_{};
-    bool numpadActive_ = false;
 
     // P2 Loadouts compact controls inside Tab 0
     HWND hComboLoadouts_     = nullptr;
@@ -12843,6 +12721,7 @@ private:
     HWND hBtnApplyTrainer_ = nullptr;
     HWND hBtnLinkTrainer_  = nullptr;
     HWND hBtnQQDownload_ = nullptr;
+    HWND hBtnOfficial_ = nullptr;
 
     HWND hBtnCheckZh_      = nullptr;
     HWND hBtnApplyZh_      = nullptr;
@@ -12897,8 +12776,8 @@ void ShowAlreadyRunningNotice(bool legacyOtherVersion) {
     const std::wstring title = moonknight_venompool::provenance::ResolveVerifiedWindowTitle(en);
     const wchar_t* body = legacyOtherVersion
         ? Tr(en,
-             L"检测到已有另一个版本的修改器正在运行！\n\n同时运行多个修改器会导致内存状态和热键冲突，请先关闭已打开的修改器窗口后再启动。",
-             L"Another instance of NRFW Open Beta Trainer is already running.\n\nRunning multiple instances at once can cause memory and hotkey conflicts. Please close the existing window first.")
+             L"检测到已有另一个版本的修改器正在运行！\n\n同时运行多个修改器会导致内存状态冲突，请先关闭已打开的修改器窗口后再启动。",
+             L"Another instance of NRFW Open Beta Trainer is already running.\n\nRunning multiple instances at once can cause memory conflicts. Please close the existing window first.")
         : Tr(en,
              L"修改器已在运行中，禁止重复启动！\n\n请直接切换到已打开的修改器窗口（或等待旧窗口完全退出后再重新打开）。",
              L"NRFW Open Beta Trainer is already running.\n\nPlease switch to the existing window (or wait for it to finish closing) before launching again.");

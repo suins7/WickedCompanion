@@ -1,0 +1,15 @@
+// 环境变量 WM_CLICK 逐个点开标题以这些文字开头的按钮（用 | 分隔）再截图。
+// 在隐藏桌面里运行一个程序，可选把它的主窗口存成 BMP。用法: wickedmap_desk <最长秒数> <BMP 或 -> <命令行>
+#include <windows.h>
+#include <cstdio>
+#include <string>
+#include <vector>
+static DWORD pid; static HWND best; static long area;
+static BOOL CALLBACK F(HWND h, LPARAM) { DWORD p; GetWindowThreadProcessId(h, &p); RECT r; if (p == pid && IsWindowVisible(h) && GetWindowRect(h, &r) && (r.right - r.left) * (r.bottom - r.top) > area) { area = (r.right - r.left) * (r.bottom - r.top); best = h; } return TRUE; }
+static std::wstring want; static HWND hit;
+static BOOL CALLBACK C(HWND h, LPARAM) { WCHAR t[200]{}; GetWindowTextW(h, t, 200); if (IsWindowVisible(h) && !wcsncmp(t, want.c_str(), want.size())) { hit = h; return FALSE; } return TRUE; }
+int wmain(int c, wchar_t** v) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); if (c < 4) return 1; HDESK d = CreateDesktopW(L"WmTest", nullptr, nullptr, 0, GENERIC_ALL, nullptr); if (!d) return 1; SetThreadDesktop(d); WCHAR n[] = L"WmTest"; STARTUPINFOW s{}; s.cb = sizeof s; s.lpDesktop = n; s.dwFlags = STARTF_USESTDHANDLES; s.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE); s.hStdError = s.hStdOutput; PROCESS_INFORMATION p; std::wstring cmd = v[3]; if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &s, &p)) { printf("start failed %lu\n", GetLastError()); return 1; } pid = p.dwProcessId; DWORD ms = _wtoi(v[1]) * 1000, code = 0;
+    if (v[2][0] != L'-') { Sleep(5000); EnumDesktopWindows(d, F, 0); if (WCHAR k[300]{}; best && GetEnvironmentVariableW(L"WM_CLICK", k, 300)) { std::wstring a = k; while (!a.empty()) { auto i = a.find(L'|'); want = a.substr(0, i); a = i == a.npos ? L"" : a.substr(i + 1); hit = nullptr; EnumChildWindows(best, C, 0); printf("click %s\n", hit ? "ok" : "not found"); if (hit) PostMessageW(GetParent(hit), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(hit), BN_CLICKED), (LPARAM)hit); Sleep(900); } } if (best) { WCHAR t[300]{}; char u[900]{}; GetWindowTextW(best, t, 300); WideCharToMultiByte(CP_UTF8, 0, t, -1, u, 900, 0, 0); printf("title: %s\n", u); RECT r; GetWindowRect(best, &r); int w = r.right - r.left, h = r.bottom - r.top; BITMAPINFO b{}; b.bmiHeader = {40, w, -h, 1, 32, 0, 0, 0, 0, 0, 0}; void* x; HDC dc = CreateCompatibleDC(nullptr); HBITMAP m = CreateDIBSection(dc, &b, 0, &x, nullptr, 0); SelectObject(dc, m); PrintWindow(best, dc, 2); GdiFlush(); BITMAPFILEHEADER f{0x4D42, DWORD(54 + w * h * 4), 0, 0, 54}; if (HANDLE o = CreateFileW(v[2], GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); o != INVALID_HANDLE_VALUE) { DWORD k; WriteFile(o, &f, 14, &k, nullptr); WriteFile(o, &b.bmiHeader, 40, &k, nullptr); WriteFile(o, x, w * h * 4, &k, nullptr); CloseHandle(o); } PostMessageW(best, WM_CLOSE, 0, 0); } else printf("no window\n"); }
+    if (WaitForSingleObject(p.hProcess, ms) != WAIT_OBJECT_0) { printf("TIMEOUT, killed\n"); TerminateProcess(p.hProcess, 9); } GetExitCodeProcess(p.hProcess, &code); printf("exit %lu\n", code); return (int)code;
+}

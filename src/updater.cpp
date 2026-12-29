@@ -48,11 +48,14 @@ constexpr const wchar_t* kZhJsonFileName       = L"runtime_patch_delta.json";
 constexpr const wchar_t* kZhLogFileName        = L"nrfw_zh_patch.log";
 constexpr const wchar_t* kAppDataSubDir        = L"NRFWOpenBetaTrainer";
 constexpr const wchar_t* kMoonKnightVenompoolUserAgent = L"MoonKnight-Venompool888-NRFW-OpenBeta-Trainer/0.4.0";
-constexpr const wchar_t* kDefaultTrainerQuarkUrl   = L"https://pan.quark.cn/s/f2975fac53da";
 constexpr const wchar_t* kDefaultZhPatchQuarkUrl   = L"https://pan.quark.cn/s/41f4b68413eb";
-constexpr const wchar_t* kDefaultTrainerGitHubUrl  = L"https://github.com/Venompool888/nrfw-openbeta-trainer/releases/latest";
 constexpr const wchar_t* kDefaultZhPatchGitHubUrl  = L"https://github.com/Venompool888/nrfw-zh/releases/latest";
-constexpr const wchar_t* kTrainerGitHubApiUrl      = L"https://api.github.com/repos/Venompool888/nrfw-openbeta-trainer/releases/latest";
+// 不息伴侣（非官方版）：修改器本体只从自己的仓库更新，不会被官方版覆盖而丢掉小地图；汉化包更新仍用原作者的地址。
+constexpr const wchar_t* kTrainerGitHubApiUrl      = L"https://api.github.com/repos/suins7/WickedCompanion/releases/latest";
+constexpr const wchar_t* kTrainerAssetPrefix       = L"WickedCompanion_v";
+constexpr const wchar_t* kTrainerAssetSuffix       = L"_unofficial.exe";
+constexpr const wchar_t* kTrainerLinkLabelZh       = L"前往 GitHub 下载";
+constexpr const wchar_t* kTrainerLinkLabelEn       = L"Open GitHub";
 constexpr const wchar_t* kZhPatchGitHubApiUrl      = L"https://api.github.com/repos/Venompool888/nrfw-zh/releases/latest";
 // Metadata-only version fallback (HARD CAP 16 KB; NEVER used for asset downloads or shown in UI)
 constexpr const wchar_t* kVersionFallbackPrefix    = L"https://magic.rinrei.de/";
@@ -70,11 +73,11 @@ inline std::wstring LStr(bool en, const std::wstring& zh, const std::wstring& en
 }
 
 const wchar_t* DefaultQuarkUrlFor(UpdateChannel ch) noexcept {
-    return (ch == UpdateChannel::Trainer) ? kDefaultTrainerQuarkUrl : kDefaultZhPatchQuarkUrl;
+    return (ch == UpdateChannel::Trainer) ? kWickedMapEditionReleaseUrl : kDefaultZhPatchQuarkUrl;
 }
 
 const wchar_t* DefaultGitHubUrlFor(UpdateChannel ch) noexcept {
-    return (ch == UpdateChannel::Trainer) ? kDefaultTrainerGitHubUrl : kDefaultZhPatchGitHubUrl;
+    return (ch == UpdateChannel::Trainer) ? kWickedMapEditionReleaseUrl : kDefaultZhPatchGitHubUrl;
 }
 
 const wchar_t* GitHubApiUrlFor(UpdateChannel ch) noexcept {
@@ -2539,12 +2542,15 @@ bool MoonKnightFetchGitHubRelease(UpdateChannel ch,
             if (!IsAllowedGitHubDownloadUrl(dlUrl)) continue;
 
             if (ch == UpdateChannel::Trainer) {
-                if (StartsWithIgnoreCase(nameLow, L"nrfw_openbeta_trainer_v") &&
-                    EndsWithIgnoreCase(nameLow, L".exe") &&
+                if (StartsWithIgnoreCase(nameLow, kTrainerAssetPrefix) &&
+                    EndsWithIgnoreCase(nameLow, kTrainerAssetSuffix) &&
                     nameLow.find(L"_dev") == std::wstring::npos) {
                     out.trainerExeName = nameRaw;
                     out.trainerExeUrl = dlUrl;
                     out.trainerExeSize = sz;
+                    // GitHub 自己算的校验值，发布说明里没写时也能校验
+                    const std::wstring digest = ToLowerWide(TrimWide(asset.GetWString("digest")));
+                    if (digest.size() == 71 && StartsWithIgnoreCase(digest, L"sha256:")) out.trainerExeSha256 = digest.substr(7);
                 }
             } else {
                 if (nameLow == L"nrfw_zh_manifest.json") {
@@ -2575,7 +2581,7 @@ bool MoonKnightFetchGitHubRelease(UpdateChannel ch,
     }
 
     if (ch == UpdateChannel::Trainer) {
-        if (!out.trainerExeName.empty()) {
+        if (out.trainerExeSha256.empty() && !out.trainerExeName.empty()) {
             out.trainerExeSha256 = ExtractSha256ForFileFromText(fullNotes, out.trainerExeName);
         }
         if (out.trainerExeSha256.empty() && !checksumUrl.empty() && !out.trainerExeName.empty()) {
@@ -2658,7 +2664,8 @@ bool MoonKnightFetchGitHubRelease(UpdateChannel ch,
     out.publishedAt = std::move(pub);
     out.changelog = std::move(notes);
     out.externalUrl = DefaultQuarkUrlFor(ch);
-    out.externalLabel = en ? kDefaultDomesticLabelEn : kDefaultDomesticLabelZh;
+    out.externalLabel = ch == UpdateChannel::Trainer ? (en ? kTrainerLinkLabelEn : kTrainerLinkLabelZh)
+                                                     : (en ? kDefaultDomesticLabelEn : kDefaultDomesticLabelZh);
     out.githubUrl = std::move(htmlUrl);
     return true;
 }
@@ -3174,7 +3181,7 @@ struct SharedState {
         snapshot.detectedGameDir = std::move(gameDir);
         snapshot.gameRunning = running;
         snapshot.trainer.channel = UpdateChannel::Trainer;
-        snapshot.trainer.localVersion = kTrainerVersion;
+        snapshot.trainer.localVersion = kWickedMapEditionVersion;
         snapshot.zhPatch.channel = UpdateChannel::ZhPatch;
         snapshot.zhPatch.zhPatchDetected = zhDetected;
         snapshot.zhPatch.localVersion = FormatZhLocalVersion(st, knownVer, en);
@@ -3201,7 +3208,7 @@ struct SharedState {
         {
             SrwExclusiveLock guard(lock);
             auto& st = ChannelRefLocked(ch);
-            localVer = (ch == UpdateChannel::Trainer) ? std::wstring(kTrainerVersion) : zhCachedVersion;
+            localVer = (ch == UpdateChannel::Trainer) ? std::wstring(kWickedMapEditionVersion) : zhCachedVersion;
             zhDetected = st.zhPatchDetected;
             zhState = zhLocalState;
             localDllSha256 = zhCachedDllSha256;
@@ -3229,7 +3236,8 @@ struct SharedState {
         if (!MoonKnightFetchGitHubRelease(ch, cancelRequested, HttpSlotRef(ch), en, namedProxy, parsed, ghErr)) {
             // Strict metadata-only fallback via magic.rinrei.de (tag_name ONLY, <= 16 KB, zero downloads!)
             std::wstring fallbackTag;
-            const bool gotFallback = !cancelRequested.load(std::memory_order_acquire) &&
+            // 备用通道是原作者的服务器，只用于查原作者的汉化包
+            const bool gotFallback = ch == UpdateChannel::ZhPatch && !cancelRequested.load(std::memory_order_acquire) &&
                                      FetchVersionViaFallback(ch, cancelRequested, HttpSlotRef(ch), en, fallbackTag);
             const bool enNow = englishUi.load(std::memory_order_acquire);
             SrwExclusiveLock guard(lock);
@@ -3244,7 +3252,7 @@ struct SharedState {
                 st.remoteVersion = fallbackTag;
                 bool hasUpd = false;
                 if (ch == UpdateChannel::Trainer) {
-                    hasUpd = (UpdateManager::CompareSemVer(kTrainerVersion, fallbackTag) < 0);
+                    hasUpd = (UpdateManager::CompareSemVer(kWickedMapEditionVersion, fallbackTag) < 0);
                 } else {
                     hasUpd = !zhDetected || (zhState == ZhLocalState::InstalledKnown &&
                                              UpdateManager::CompareSemVer(localVer, fallbackTag) < 0);
@@ -3267,8 +3275,8 @@ struct SharedState {
                     st.statusMessage = LText(enNow, L"检测更新已取消", L"Update check canceled");
                 } else if (!ghErr.empty()) {
                     st.statusMessage = LStr(enNow,
-                                            ghErr + L"（可前往官方夸克网盘下载最新版）",
-                                            ghErr + L" — check your network or Quark Drive link");
+                                            ghErr + (ch == UpdateChannel::Trainer ? L"（可稍后重试或打开 GitHub 发布页）" : L"（可前往官方夸克网盘下载最新版）"),
+                                            ghErr + (ch == UpdateChannel::Trainer ? L" — retry later or open the GitHub page" : L" — check your network or Quark Drive link"));
                 } else {
                     st.statusMessage = LStr(enNow,
                                             L"暂无法连接到更新服务器，请使用夸克网盘链接",
@@ -3294,11 +3302,11 @@ struct SharedState {
         bool zhUnverifiedInstalled = false;
 
         if (ch == UpdateChannel::Trainer) {
-            hasUpdate = (UpdateManager::CompareSemVer(kTrainerVersion, parsed.version) < 0);
+            hasUpdate = (UpdateManager::CompareSemVer(kWickedMapEditionVersion, parsed.version) < 0);
             primaryUrl = parsed.trainerExeUrl;
             pkgName = !parsed.trainerExeName.empty()
                           ? parsed.trainerExeName
-                          : (L"NRFW_OpenBeta_Trainer_v" + parsed.version + L".exe");
+                          : (kTrainerAssetPrefix + parsed.version + kTrainerAssetSuffix);
             pkgSize = parsed.trainerExeSize;
             pkgSha = parsed.trainerExeSha256;
         } else {
@@ -3386,13 +3394,13 @@ struct SharedState {
         }
         auto& st = ChannelRefLocked(ch);
         st.localVersion = (ch == UpdateChannel::Trainer)
-                              ? std::wstring(kTrainerVersion)
+                              ? std::wstring(kWickedMapEditionVersion)
                               : FormatZhLocalVersion(zhLocalState, zhCachedVersion, enNow);
         st.remoteVersion = parsed.version;
         st.publishedAt = parsed.publishedAt;
         st.changelog = parsed.changelog;
         st.externalUrl = DefaultQuarkUrlFor(ch);
-        st.externalLabel = enNow ? kDefaultDomesticLabelEn : kDefaultDomesticLabelZh;
+        st.externalLabel = parsed.externalLabel;
         st.githubUrl = parsed.githubUrl;
         st.packageName = pkgName;
         st.packageSizeBytes = pkgSize;
@@ -3462,8 +3470,8 @@ struct SharedState {
             if (!IsAllowedGitHubDownloadUrl(url) || remoteVer.empty()) {
                 st.phase = UpdatePhase::Error;
                 st.lastSuccess = false;
-                st.statusMessage = LText(en, L"未找到官方 GitHub 安装包地址，请先重新检测或使用夸克网盘",
-                                         L"Official GitHub installer asset not found — recheck or use Quark Drive");
+                st.statusMessage = LText(en, L"没有找到可用的安装包，请重新检测或打开 GitHub 发布页",
+                                         L"Installer asset not found — recheck or open the GitHub page");
                 st.statusSeq++;
                 return;
             }
@@ -3547,10 +3555,10 @@ struct SharedState {
         const std::wstring curDir = DirectoryOfPath(curExe);
         const size_t slash = curExe.find_last_of(L"\\/");
         const std::wstring curBase = (slash == std::wstring::npos) ? curExe : curExe.substr(slash + 1);
-        const bool isVersionedName = StartsWithIgnoreCase(curBase, L"NRFW_OpenBeta_Trainer_v") &&
+        const bool isVersionedName = StartsWithIgnoreCase(curBase, kTrainerAssetPrefix) &&
                                      curBase.find(L"_DEV") == std::wstring::npos;
         const std::wstring targetExe = isVersionedName
-            ? JoinPath(curDir, L"NRFW_OpenBeta_Trainer_v" + remoteVer + L".exe")
+            ? JoinPath(curDir, kTrainerAssetPrefix + remoteVer + kTrainerAssetSuffix)
             : curExe;
         const std::wstring eventName = L"Local\\NRFW_UpdateReady_" + std::to_wstring(pid) +
                                        L"_" + std::to_wstring(GetTickCount64());
@@ -4195,14 +4203,12 @@ bool UpdateManager::Initialize() {
         st->zhPatchHttpSlot.Reset();
         st->snapshot = {};
         st->snapshot.trainer.channel = UpdateChannel::Trainer;
-        st->snapshot.trainer.localVersion = kTrainerVersion;
-        st->snapshot.trainer.externalUrl = kDefaultTrainerQuarkUrl;
-        st->snapshot.trainer.externalLabel = en ? kDefaultDomesticLabelEn : kDefaultDomesticLabelZh;
-        st->snapshot.trainer.githubUrl = kDefaultTrainerGitHubUrl;
+        st->snapshot.trainer.localVersion = kWickedMapEditionVersion;
+        st->snapshot.trainer.externalUrl = kWickedMapEditionReleaseUrl;
+        st->snapshot.trainer.externalLabel = en ? kTrainerLinkLabelEn : kTrainerLinkLabelZh;
+        st->snapshot.trainer.githubUrl = kWickedMapEditionReleaseUrl;
         st->snapshot.trainer.githubReachable = false;
-        st->snapshot.trainer.statusMessage = LText(
-            en, L"正在检测 GitHub 最新版本（下方可直接前往夸克网盘下载）",
-            L"Checking GitHub Releases (Quark Drive link always available below)");
+        st->snapshot.trainer.statusMessage = LText(en, L"正在检测 GitHub 最新版本", L"Checking GitHub Releases");
         st->snapshot.zhPatch.channel = UpdateChannel::ZhPatch;
         st->snapshot.zhPatch.externalUrl = kDefaultZhPatchQuarkUrl;
         st->snapshot.zhPatch.externalLabel = en ? kDefaultDomesticLabelEn : kDefaultDomesticLabelZh;
@@ -4348,9 +4354,10 @@ void UpdateManager::SetEnglishUi(bool english) {
                 : LStr(english, L"发现汉化包新版本 v" + ch.remoteVersion, L"ZH patch v" + ch.remoteVersion + L" available");
             ch.statusSeq++;
         } else if (ch.phase == UpdatePhase::Error && !ch.githubReachable) {
-            ch.statusMessage = LText(english,
-                                     L"GitHub 暂不可达，请直接使用夸克网盘链接获取最新版本",
-                                     L"GitHub unreachable — use the Quark Drive link or check your network");
+            ch.statusMessage = &ch == &st->snapshot.trainer
+                ? LText(english, L"GitHub 暂不可达，请稍后重试或打开 GitHub 发布页", L"GitHub unreachable — retry later or open the GitHub page")
+                : LText(english, L"GitHub 暂不可达，请直接使用夸克网盘链接获取最新版本",
+                                 L"GitHub unreachable — use the Quark Drive link or check your network");
             ch.statusSeq++;
         }
     };
@@ -4446,7 +4453,9 @@ bool UpdateManager::OpenExternalDownloadLink(UpdateChannel channel) {
     SrwExclusiveLock guard(st->lock);
     auto& ch = st->ChannelRefLocked(channel);
     ch.lastSuccess = true;
-    ch.statusMessage = LText(en, L"已在默认浏览器打开夸克网盘下载页", L"Opened Quark Drive download page in browser");
+    ch.statusMessage = channel == UpdateChannel::Trainer
+        ? LText(en, L"已在默认浏览器打开 GitHub 发布页", L"Opened GitHub Releases page in browser")
+        : LText(en, L"已在默认浏览器打开夸克网盘下载页", L"Opened Quark Drive download page in browser");
     ch.statusSeq++;
     return true;
 }

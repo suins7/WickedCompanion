@@ -842,6 +842,7 @@ select.input option { background: var(--bg-popover); color: var(--text-primary);
   padding: 2px 5px;
   flex: none;
 }
+.toggle-hotkey[hidden] { display: none; }
 .toggle-tile[aria-pressed="true"] .toggle-hotkey { color: var(--accent-gold-hover); background: rgba(207, 166, 91, 0.14); }
 
 .switch-track { position: relative; width: 32px; height: 17px; border-radius: var(--radius-pill); background: var(--switch-track-off); transition: background-color var(--motion-fast) var(--ease-out); flex: none; }

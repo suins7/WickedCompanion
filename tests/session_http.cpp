@@ -287,7 +287,8 @@ void CheckHttp(TrainerEngine& engine) {
         request(R"(,"lockHp":true,"freeUpgrades":false)", 409);
         request(R"(,"lockHp":true,"freeUpgrades":true)", 409);
         request(R"(,"lockHp":true,"infinitePoise":false)", 409);
-        request(R"(,"lockHp":true,"losslessFishing":true)", 409);
+        request(R"(,"lockHp":true,"rareOnlyFishing":true)", 409);
+        request(R"(,"lockHp":true,"losslessFishing":true)", 400);
         request(R"(,"lockHp":true,"parryWindowMultiplier":2.5)", 409);
         post("/api/action/unlock-all-cores", R"({"worldRevision":0})", 409);
         assert(!engine.GetSnapshot().lockHp && engine.GetSnapshot().toggleRevision == snap.toggleRevision);

@@ -3411,7 +3411,7 @@ async function saveCurrentPreset(customName, kind = 'design') {
   showToast(t(`已保存本地预设「${name}」`, `Saved local preset "${name}"`), 'ok');
 }
 
-// ==================== QUICK JUMP (Ctrl+K) ====================
+// ==================== QUICK JUMP ====================
 function openQuickJump() {
   const dlg = $('quickJumpDialog');
   if (!dlg) return;
@@ -3828,16 +3828,10 @@ function bindEvents() {
     e.target.value = '';
   });
 
-  // Quick Jump (Ctrl+K)
+  // Quick Jump
   $('btnQuickJump').addEventListener('click', openQuickJump);
   $('btnQuickJumpClose').addEventListener('click', () => $('quickJumpDialog').close());
   $('quickJumpInput').addEventListener('input', (e) => renderQuickJump(e.target.value));
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      openQuickJump();
-    }
-  });
 
   // API events
   api.on('status', () => renderConnectionPill());

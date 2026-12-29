@@ -1,0 +1,20 @@
+// 小地图窗口检查：真正启动小地图线程，用窗口消息模拟点击。只应由 wickedmap_desk 放在隐藏桌面里运行，避免打扰正在用的屏幕。
+#include "../src/wickedmap/wickedmap.hpp"
+#include <windows.h>
+#include <cstdio>
+#include <string>
+static int bad = 0; static void Ok(bool b, const char* n) { printf("%s %s\n", b ? "PASS" : "FAIL", n); fflush(stdout); bad += !b; }
+static DWORD Reg(const wchar_t* n) { DWORD v = 99, z = 4; RegGetValueW(HKEY_CURRENT_USER, L"Software\\WickedMapTrainer", n, RRF_RT_ANY, nullptr, &v, &z); return v; }
+static BOOL CALLBACK List(HWND h, LPARAM) { DWORD p; GetWindowThreadProcessId(h, &p); if (p == GetCurrentProcessId()) { char t[99]{}; WCHAR w[99]{}; RECT r; GetWindowTextW(h, w, 99); WideCharToMultiByte(CP_UTF8, 0, w, -1, t, 99, 0, 0); GetWindowRect(h, &r); printf("  win '%s' vis %d  %ld,%ld %ldx%ld ex %llx\n", t, IsWindowVisible(h), r.left, r.top, r.right - r.left, r.bottom - r.top, (unsigned long long)GetWindowLongPtrW(h, GWL_EXSTYLE)); } return TRUE; }
+static void Click(HWND h, int x, int y) { PostMessageW(h, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y)); PostMessageW(h, WM_LBUTTONUP, 0, MAKELPARAM(x, y)); Sleep(250); }
+int main() {
+    WCHAR d[64]{}; GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, d, sizeof d, nullptr); if (wcscmp(d, L"WmTest")) { printf("not on the test desktop\n"); return 2; }
+    // 测试读写都改到临时注册表项，不碰玩家真正的设置。
+    HKEY tmp{}; if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\WickedMapTest", 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &tmp, nullptr) || RegOverridePredefKey(HKEY_CURRENT_USER, tmp)) { printf("no test registry\n"); return 2; }
+    auto t = GetTickCount64(); Ok(wm::Start(GetModuleHandleW(nullptr), 203), "start"); printf("  start %llu ms\n", GetTickCount64() - t); Sleep(2500); EnumWindows(List, 0);
+    HWND m = FindWindowW(L"WickedMapLayer", L"恶意不息小地图"); Ok(m && IsWindowVisible(m), "map visible"); Ok(wm::Enabled(), "enabled"); wm::Toggle(); Sleep(400); Ok(!IsWindowVisible(m), "toggle hides"); wm::Toggle(); Sleep(400); Ok(IsWindowVisible(m), "toggle shows");
+    wm::OpenSettings(); Sleep(600); HWND s = FindWindowW(L"WickedMapSettings", nullptr); Ok(s && IsWindowVisible(s), "settings open"); float q = GetDpiForWindow(s) / 96.f; Click(s, int(40 * q), int(57 * q)); Ok(!wm::Enabled() && !IsWindowVisible(m), "checkbox hides map"); Click(s, int(40 * q), int(57 * q)); Ok(IsWindowVisible(m), "checkbox shows map");
+    RECT r; GetWindowRect(m, &r); int w = r.right - r.left; Click(m, w - int(20 * q), int(14 * q)); Ok(GetWindowLongPtrW(m, GWL_EXSTYLE) & WS_EX_TRANSPARENT, "lock button"); Click(s, int(40 * q), int(84 * q)); Ok(!(GetWindowLongPtrW(m, GWL_EXSTYLE) & WS_EX_TRANSPARENT), "unlock from settings");
+    for (int i = 0; i < 200; i++) { PostMessageW(m, WM_MOUSEMOVE, 0, MAKELPARAM(i * 7 % w, 40 + i * 13 % w)); PostMessageW(m, WM_MOUSEWHEEL, MAKEWPARAM(0, i % 2 ? 120 : -120), 0); } Sleep(800); DWORD g0 = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS); for (int i = 0; i < 6; i++) { PostMessageW(s, WM_CLOSE, 0, 0); Sleep(150); wm::OpenSettings(); Sleep(250); s = FindWindowW(L"WickedMapSettings", nullptr); } DWORD g1 = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS); printf("  gdi %lu -> %lu\n", g0, g1); Ok(g1 <= g0 + 5, "no gdi leak"); FILETIME a, b, k0, u0, k1, u1; GetProcessTimes(GetCurrentProcess(), &a, &b, &k0, &u0); Sleep(3000); GetProcessTimes(GetCurrentProcess(), &a, &b, &k1, &u1); printf("  idle cpu %.1f%% of one core\n", (k1.dwLowDateTime - k0.dwLowDateTime + u1.dwLowDateTime - u0.dwLowDateTime) / 3e7 * 100);
+    t = GetTickCount64(); wm::Stop(); printf("  stop %llu ms\n", GetTickCount64() - t); Ok(!FindWindowW(L"WickedMapLayer", nullptr), "windows gone"); Ok(wm::Start(GetModuleHandleW(nullptr), 203), "restart"); Sleep(1500); { HWND m2 = FindWindowW(L"WickedMapLayer", L"恶意不息小地图"); Ok(m2 && IsWindowVisible(m2), "visible after restart"); } wm::Stop(); RegOverridePredefKey(HKEY_CURRENT_USER, nullptr); RegCloseKey(tmp); RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\WickedMapTest"); printf(bad ? "FAILED %d\n" : "ALL PASS\n", bad); return bad;
+}

@@ -61,7 +61,7 @@ function Test-TrainerRestart([string]$OldName, [string]$NewName, [switch]$Blocke
     }
 }
 
-Test-TrainerRestart 'NRFW_OpenBeta_Trainer_v1.0.0.exe' 'NRFW_OpenBeta_Trainer_v2.0.0.exe'
+Test-TrainerRestart 'WickedCompanion_v1.0_unofficial.exe' 'WickedCompanion_v2.0.0_unofficial.exe'
 Test-TrainerRestart 'NRFW_OpenBeta_Trainer_DEV.exe' 'NRFW_OpenBeta_Trainer_DEV.exe'
-Test-TrainerRestart 'NRFW_OpenBeta_Trainer_v1.0.0.exe' 'NRFW_OpenBeta_Trainer_v2.0.0.exe' -Blocked
-Test-TrainerRestart 'NRFW_OpenBeta_Trainer_v1.0.0.exe' 'NRFW_OpenBeta_Trainer_v2.0.0.exe' -Locked
+Test-TrainerRestart 'WickedCompanion_v1.0_unofficial.exe' 'WickedCompanion_v2.0.0_unofficial.exe' -Blocked
+Test-TrainerRestart 'WickedCompanion_v1.0_unofficial.exe' 'WickedCompanion_v2.0.0_unofficial.exe' -Locked

@@ -20,6 +20,7 @@ import {
   FOOTER_STAMP_EN,
   UPDATES_COPYRIGHT_ZH,
   UPDATES_COPYRIGHT_EN,
+  EDITION_URL,
   GITHUB_URL,
   QUARK_TRAINER_URL,
   QUARK_ZH_URL,
@@ -86,10 +87,12 @@ const QOL_KEYS = [
   'infinitePoise',
   'ignoreItemReqs',
   'forceTornDrops',
-  'losslessFishing',
   'rareOnlyFishing',
   'instagib',
   'weightless',
+  'perfectGather',
+  'autoParry',
+  'autoDodge',
 ];
 
 const RARITY_COLORS = ['#CBC3B6', '#74B2FA', '#C484F8', '#E6B458'];
@@ -769,7 +772,7 @@ function applyTranslations() {
   $('lbl-tgl-invis').textContent = t('隐身', 'Invisible');
   $('lbl-tgl-dura').textContent = t('无限耐久', 'Inf Durability');
   $('lbl-tgl-free-upgrades').textContent = t('装备升级、附魔与达诺斯建造免费', 'Free gear upgrades, enchants & Danos projects');
-  $('title-qol').textContent = t('小键盘 1–7', 'Num 1–7');
+  $('title-qol').textContent = t('扩展功能', 'Extras');
   $('hint-qol').textContent = t('离线单人 · 自动还原', 'Offline solo · Auto-restore');
   $('lbl-qol-poise').textContent = t('霸体 / 无限韧性', 'Infinite Poise');
   $('hint-qol-poise').textContent = t('防硬直', 'Uninterruptible');
@@ -777,19 +780,18 @@ function applyTranslations() {
   $('hint-qol-item-reqs').textContent = t('免等级/属性', 'Any level/stat');
   $('lbl-qol-torn-drops').textContent = t('必掉撕裂战利品', 'Force Torn Drops');
   $('hint-qol-torn-drops').textContent = t('强制掉落', 'Guaranteed');
-  $('lbl-qol-fish-lossless').textContent = t('无损钓鱼', 'Lossless Fishing');
-  $('hint-qol-fish-lossless').textContent = t('永不断线', 'Never snap');
   $('lbl-qol-fish-rare').textContent = t('必出稀有鱼', 'Rare Fishing');
   $('hint-qol-fish-rare').textContent = t('垂钓增强', 'Rare catches');
   $('lbl-qol-instagib').textContent = t('一击必杀 ⚠', 'Instagib ⚠');
   $('hint-qol-instagib').textContent = t('慎用 · 仅单人离线', 'Caution · Solo only');
   if ($('lbl-qol-weightless')) $('lbl-qol-weightless').textContent = t('轻盈无负重', 'Weightless Load');
   if ($('hint-qol-weightless')) $('hint-qol-weightless').textContent = t('负重归零 · 轻盈翻滚', 'Zero load · Light roll');
-  for (const [i, key] of QOL_KEYS.entries()) {
-    const input = $(`qol-${key}`);
-    const hint = input ? input.closest('.m3-toggle-tile')?.querySelector('.toggle-key') : null;
-    if (hint) hint.textContent = `Num ${i + 1} · ${hint.textContent}`;
-  }
+  if ($('lbl-qol-perfect-gather')) $('lbl-qol-perfect-gather').textContent = t('采集钓鱼必完美', 'Perfect Gather & Fishing');
+  if ($('hint-qol-perfect-gather')) $('hint-qol-perfect-gather').textContent = t('跳过小游戏', 'Skip minigames');
+  if ($('lbl-qol-auto-parry')) $('lbl-qol-auto-parry').textContent = t('近战自动弹反', 'Auto Parry');
+  if ($('hint-qol-auto-parry')) $('hint-qol-auto-parry').textContent = t('只挡近战', 'Melee only');
+  if ($('lbl-qol-auto-dodge')) $('lbl-qol-auto-dodge').textContent = t('远程自动闪避', 'Auto Dodge');
+  if ($('hint-qol-auto-dodge')) $('hint-qol-auto-dodge').textContent = t('只躲远程', 'Projectiles only');
   $('lbl-qol-speed').textContent = t('移速倍率', 'Move Speed');
   if ($('lbl-qol-parry')) $('lbl-qol-parry').textContent = t('弹反窗口倍率 (1.0–3.0×)', 'Parry Window (1.0–3.0×)');
   if ($('lbl-qol-gather')) $('lbl-qol-gather').textContent = t('采集掉落倍率 (1–10×)', 'Gather Drops (1–10×)');
@@ -939,8 +941,8 @@ function applyTranslations() {
   $('lbl-upd-zh').textContent = t('汉化补丁', 'ZH Patch');
   $('lbl-upd-msg').textContent = t('状态', 'Status');
   $('btn-hot-reload-zh').textContent = t('热重载汉化补丁 (F9)', 'Hot-Reload ZH Patch (F9)');
-  $('link-github').textContent = 'GitHub';
-  $('link-quark-trainer').textContent = t('夸克修改器', 'Quark Trainer');
+  $('link-github').textContent = t('原版 GitHub', 'Official GitHub');
+  $('link-quark-trainer').textContent = t('原版夸克', 'Official Quark');
   $('link-quark-zh').textContent = t('夸克汉化', 'Quark ZH');
   $('link-github').href = GITHUB_URL;
   $('link-quark-trainer').href = QUARK_TRAINER_URL;
@@ -1020,13 +1022,13 @@ function applyTranslations() {
     $('btn-mode-default').textContent = t('默认', 'Auto');
     $('btn-mode-risk').textContent = t('风险', 'Risk');
     $('access-mode-hint').textContent = t(
-      '默认按会话判断权限。风险模式下，37072 和 37081 的 F7 仍限本地单人，风险自负。',
-      'Auto checks each session. Use Risk Mode at your own risk. On 37072 and 37081, F7 still requires local solo play.',
+      '默认按会话判断权限。风险模式下，37072 和 37081 的免费升级仍限本地单人，风险自负。',
+      'Auto checks each session. Use Risk Mode at your own risk. On 37072 and 37081, free upgrades still require local solo play.',
     );
     $('dialog-risk-title').textContent = t('启用风险模式？', 'Enable Risk Mode?');
     $('dialog-risk-desc').textContent = t(
-      '风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，F7 仍限本地单人王国。启用后可能导致联机不同步、回滚、掉线、崩溃或存档异常，风险由玩家自行承担。重启修改器后恢复默认。',
-      'Risk Mode relaxes write restrictions in co-op or unverified sessions. On builds 37072 and 37081, F7 still requires a local solo realm. Risk Mode can cause desync, rollbacks, disconnects, crashes, or save corruption. You assume all risk. Restarting the trainer restores the default mode.',
+      '风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，免费升级仍限本地单人王国。启用后可能导致联机不同步、回滚、掉线、崩溃或存档异常，风险由玩家自行承担。重启修改器后恢复默认。',
+      'Risk Mode relaxes write restrictions in co-op or unverified sessions. On builds 37072 and 37081, free upgrades still require a local solo realm. Risk Mode can cause desync, rollbacks, disconnects, crashes, or save corruption. You assume all risk. Restarting the trainer restores the default mode.',
     );
     $('btn-risk-cancel').textContent = t('取消', 'Cancel');
     $('btn-risk-confirm').textContent = t('风险自负并启用', 'Assume Risk & Enable');
@@ -1046,7 +1048,7 @@ function applyTranslations() {
   updateStatusPill();
   const topPill = $('top-ver-pill');
   if (topPill) topPill.textContent = formatVersionBadge(getClientVersion());
-  document.title = `NRFW Open Beta Trainer ${formatVersionBadge(getClientVersion())} — Mobile Companion`;
+  document.title = `${t('不息伴侣', 'Wicked Companion')} · NRFW Open Beta Trainer ${formatVersionBadge(getClientVersion())} — Mobile Companion`;
   if (state.versionMismatch) renderVersionMismatchModal();
   if (api.lastSnapshot) {
     renderVitals(api.lastSnapshot);
@@ -1184,7 +1186,7 @@ function renderCapabilitiesGrid() {
 
   const items = [
     [t('演示', 'DEMO'), Boolean(snap.demoMode || api.info?.demoMode), true],
-    [t('F7 免费升级', 'F7 Free'), realm && Boolean(snap.freeUpgradesAvailable), false],
+    [t('免费升级', 'Free Upg.'), realm && Boolean(snap.freeUpgradesAvailable), false],
     [t('商人补货', 'Restock'), realm && Boolean(snap.finley?.canRestock || snap.vendorsCanRestock), false],
     [t('解锁低语', 'Whispers'), realm && Boolean(snap.whispersCanUnlockAll), false],
     [t('达诺斯完工', 'Danos'), realm && Boolean(snap.danosCanInstantFinish), false],
@@ -1195,7 +1197,6 @@ function renderCapabilitiesGrid() {
     [t('昼夜时间', 'Time'), realm && Boolean(snap.realmTime?.writable), false],
     [t('动态天气', 'Weather'), realm && Boolean(snap.weather?.writable), false],
     [t('无限韧性', 'Poise'), realm && Boolean(qol.infinitePoiseAvailable), false],
-    [t('无损钓鱼', 'Fishing'), realm && Boolean(qol.losslessFishingAvailable), false],
     [t('轻盈无负重', 'Weightless'), realm && Boolean(qol.weightlessAvailable), false],
     [t('单人秒杀', 'Instagib'), realm && Boolean(qol.instagibAvailable), false],
     [t('配装方案', 'Loadouts'), realm && Boolean(snap.loadoutsAvailable), false],
@@ -1366,8 +1367,8 @@ function renderUpdaterInfo() {
     const done = tr.phase === 2 && !tr.updateAvailable;
     if (done) { btnTr.disabled = true; btnTr.textContent = t('修改器已是最新', 'Trainer Latest'); }
     else if (busy) { btnTr.disabled = true; btnTr.textContent = t('更新中...', 'Updating...'); }
-    else if (useQuark || !tr.directDownloadReady) {
-      btnTr.disabled = !tr.updateAvailable; btnTr.textContent = t('修改器走夸克', 'Trainer (Quark)');
+    else if (!tr.directDownloadReady) {
+      btnTr.disabled = !tr.updateAvailable; btnTr.textContent = t('去 GitHub 下载', 'Open GitHub');
     } else {
       btnTr.disabled = !tr.updateAvailable; btnTr.textContent = t('更新并重启', 'Update & Restart');
     }
@@ -1522,7 +1523,7 @@ function renderUpgradeControl() {
   input.checked = control.on;
   input.closest('.m3-toggle-tile').classList.toggle('is-on', control.on);
   const label = $('hint-tgl-free-upgrades');
-  const hint = 'F7 · ' + control.hint;
+  const hint = control.hint;
   if (label.textContent !== hint) label.textContent = hint;
 }
 
@@ -1613,7 +1614,7 @@ function renderCombatTelemetry(snap) {
 function renderQolToggles(snap) {
   const qol = (snap && snap.qol) || {};
   $('hint-qol').textContent = snap?.riskModeActive ? t('风险模式', 'Risk mode')
-    : snap?.coopAvailable ? t('F7 和扩展仅限单人', 'F7 and extras require solo')
+    : snap?.coopAvailable ? t('免费升级和扩展仅限单人', 'Free upgrades and extras require solo')
     : t('离线单人 · 自动还原', 'Offline solo · Auto-restore');
   for (const k of QOL_KEYS) {
     const input = $(`qol-${k}`);
@@ -1701,7 +1702,7 @@ function renderVitals(snap) {
   const tgl = snap.toggles || {};
   $('hint-toggles').textContent = snap.pendingToggleMask ? t('… 待确认，可再按取消', '… Pending. Tap to cancel.')
     : snap.coopAvailable && snap.rosterPending ? t('成员变化中 · 仅本人', 'Updating roster · Self only')
-    : snap.coopAvailable && snap.writeAllowed ? t('F1–F6 仅本人，可能回滚', 'F1–F6 self only · May roll back') : 'F1–F7';
+    : snap.coopAvailable && snap.writeAllowed ? t('生存开关仅本人，可能回滚', 'Survival toggles self only · May roll back') : '';
   for (const [i, k] of TOGGLE_KEYS.entries()) {
     const input = $(`tgl-${k}`);
     if (!input) continue;
@@ -1718,8 +1719,8 @@ function renderVitals(snap) {
       const pending = !!(snap.pendingToggleMask & (1 << i));
       input.setAttribute('aria-busy', String(pending));
       const chip = tile.querySelector('.toggle-key');
-      const hotkey = pending ? 'F' + (i + 1) + ' …' : 'F' + (i + 1);
-      if (chip && chip.textContent !== hotkey) chip.textContent = hotkey;
+      const note = pending ? '…' : '';
+      if (chip && chip.textContent !== note) chip.textContent = note;
     }
   }
 
@@ -5596,7 +5597,7 @@ function bindEvents() {
             riskDlg.showModal();
             return;
           }
-          if (!window.confirm(t('风险模式可能导致回滚或存档异常。37072 和 37081 的 F7 仍限本地单人。风险自负，确定启用？', 'Risk Mode may cause rollbacks or save corruption. F7 on 37072 and 37081 still requires local solo play. Enable at your own risk?'))) return;
+          if (!window.confirm(t('风险模式可能导致回滚或存档异常。37072 和 37081 的免费升级仍限本地单人。风险自负，确定启用？', 'Risk Mode may cause rollbacks or save corruption. Free upgrades on 37072 and 37081 still require local solo play. Enable at your own risk?'))) return;
           applyMobileMode('risk', true);
           return;
         }
@@ -6304,8 +6305,8 @@ function bindEvents() {
   $('btn-mob-apply-trainer')?.addEventListener('click', async () => {
     const u = state.updaterStatus || {};
     const tr = u.trainer || {};
-    if (u.effectiveRoute === 'quark' || !tr.directDownloadReady) {
-      window.open(tr.externalUrl || QUARK_TRAINER_URL, '_blank', 'noopener,noreferrer');
+    if (!tr.directDownloadReady) {
+      window.open(tr.externalUrl || EDITION_URL, '_blank', 'noopener,noreferrer');
       return;
     }
     try { await api.applyTrainerUpdate(); ensureMobUpdaterPolling(true); setTimeout(refreshUpdaterStatus, 350); } catch { /* ignore */ }

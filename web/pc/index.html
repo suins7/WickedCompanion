@@ -16,7 +16,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#131211" />
-  <title>NRFW Open Beta Trainer — MoonKnight (Venompool888)</title>
+  <title>不息伴侣 Wicked Companion · NRFW Open Beta Trainer — MoonKnight (Venompool888)</title>
   <link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="../icons/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
@@ -32,7 +32,7 @@
           <img id="logoImg" class="brand-logo" alt="No Rest for the Wicked" />
           <div class="brand-titles">
             <div class="brand-title-row">
-              <h1 id="appTitle" class="brand-title">恶意不息 Open Beta 修改器</h1>
+              <h1 id="appTitle" class="brand-title">不息伴侣（非官方）</h1>
               <span id="demoModeBadge" class="badge badge-amber" hidden>DEMO</span>
             </div>
             <span id="appSubtitle" class="brand-subtitle">LAN Web Studio · v0.3.9</span>
@@ -40,10 +40,9 @@
         </div>
 
         <div class="header-right">
-          <button id="btnCmdPalette" type="button" class="cmd-trigger" title="Ctrl+K" data-sfx="tap">
+          <button id="btnCmdPalette" type="button" class="cmd-trigger" data-sfx="tap">
             <img class="cmd-trigger-icon" data-sprite="IconSearch" alt="" aria-hidden="true" />
             <span class="cmd-trigger-text" data-i18n="cmdTrigger">快速指令…</span>
-            <kbd class="cmd-kbd">Ctrl K</kbd>
           </button>
 
           <button type="button" id="connPill" class="conn-pill conn-offline" aria-haspopup="menu" aria-expanded="false" aria-live="polite" commandfor="accessModeMenu" command="toggle-popover">
@@ -103,7 +102,7 @@
       </div>
     </header>
 
-    <!-- Main 4-Tab Navigation (Ctrl+1..4) -->
+    <!-- Main 4-Tab Navigation -->
     <nav class="tab-bar" role="tablist" aria-label="Trainer sections">
       <button type="button" role="tab" id="tabBtnCore" class="tab-btn" data-tab="core" aria-selected="true">
         <img class="tab-icon" data-sprite="NavTabStats" alt="" aria-hidden="true" />
@@ -237,44 +236,44 @@
               <div class="card-header">
                 <div class="card-title-with-icon">
                   <img class="sec-icon" data-sprite="MapPinShield" alt="" aria-hidden="true" />
-                  <h2 class="card-title" data-i18n="secToggles">实时开关 (F1–F7)</h2>
+                  <h2 class="card-title" data-i18n="secToggles">实时开关</h2>
                 </div>
                 <span class="hint" data-i18n="togglesCatHint">生存 · 制作与经济</span>
               </div>
               <div class="toggles-group-label" data-i18n="tgCatSurvival">生存与战斗防护</div>
               <div class="toggles-grid" id="togglesGrid">
                 <button type="button" class="toggle-tile" data-toggle="lockHp" aria-pressed="false">
-                  <span class="toggle-hotkey">F1</span>
+                  <span class="toggle-hotkey" hidden></span>
                   <span class="toggle-text" data-i18n="tgHp">实时锁血</span>
                   <span class="switch-track"><span class="switch-knob"></span></span>
                 </button>
                 <button type="button" class="toggle-tile" data-toggle="lockStamina" aria-pressed="false">
-                  <span class="toggle-hotkey">F2</span>
+                  <span class="toggle-hotkey" hidden></span>
                   <span class="toggle-text" data-i18n="tgStamina">实时锁体力</span>
                   <span class="switch-track"><span class="switch-knob"></span></span>
                 </button>
                 <button type="button" class="toggle-tile" data-toggle="infiniteFocus" aria-pressed="false">
-                  <span class="toggle-hotkey">F3</span>
+                  <span class="toggle-hotkey" hidden></span>
                   <span class="toggle-text" data-i18n="tgFocus">无限专注</span>
                   <span class="switch-track"><span class="switch-knob"></span></span>
                 </button>
                 <button type="button" class="toggle-tile" data-toggle="invincible" aria-pressed="false">
-                  <span class="toggle-hotkey">F4</span>
+                  <span class="toggle-hotkey" hidden></span>
                   <span class="toggle-text" data-i18n="tgInvincible">无敌防死</span>
                   <span class="switch-track"><span class="switch-knob"></span></span>
                 </button>
                 <button type="button" class="toggle-tile" data-toggle="invisible" aria-pressed="false">
-                  <span class="toggle-hotkey">F5</span>
+                  <span class="toggle-hotkey" hidden></span>
                   <span class="toggle-text" data-i18n="tgInvisible">隐身模式</span>
                   <span class="switch-track"><span class="switch-knob"></span></span>
                 </button>
                 <button type="button" class="toggle-tile" data-toggle="infiniteDurability" aria-pressed="false">
-                  <span class="toggle-hotkey">F6</span>
+                  <span class="toggle-hotkey" hidden></span>
                   <span class="toggle-text" data-i18n="tgDurability">无限耐久</span>
                   <span class="switch-track"><span class="switch-knob"></span></span>
                 </button>
                 <button type="button" class="toggle-tile" data-toggle="freeUpgrades" id="btnFreeUpgrades" aria-pressed="false" disabled>
-                  <span class="toggle-hotkey">F7</span>
+                  <span class="toggle-hotkey" hidden></span>
                   <span class="toggle-text">
                     <span data-i18n="tgFreeUpgrades">装备升级、附魔与达诺斯建造免费</span>
                     <span class="hint" data-i18n="tgFreeUpgradesHint">免材料和金钱 · 仅限离线单人</span>
@@ -1097,17 +1096,17 @@
               <div class="upd-surface-head">
                 <div class="upd-surface-titles">
                   <div class="upd-title-line">
-                    <h3 class="upd-item-title" data-i18n="secTrainerUpdate">修改器本体</h3>
+                    <h3 class="upd-item-title" data-i18n="secTrainerUpdate">不息伴侣（非官方）</h3>
                     <span id="updTrainerVerDelta" class="upd-ver-delta tabular">v0.4.0-dev</span>
                   </div>
-                  <div id="updTrainerPkgMeta" class="upd-pkg-meta tabular">NRFW_OpenBeta_Trainer.exe</div>
+                  <div id="updTrainerPkgMeta" class="upd-pkg-meta tabular">WickedCompanion.exe</div>
                 </div>
                 <div class="upd-surface-actions">
                   <button id="btnApplyTrainer" type="button" class="btn btn-primary">更新并重启</button>
-                  <a id="linkQuarkTrainer" class="btn btn-primary" target="_blank" rel="noopener noreferrer" hidden>前往夸克网盘下载</a>
+                  <a id="linkQuarkTrainer" class="btn btn-primary" target="_blank" rel="noopener noreferrer" hidden>前往 GitHub 下载</a>
                 </div>
               </div>
-              <p id="updTrainerDesc" class="upd-item-desc">检查 GitHub Release 官方安装包，校验 SHA-256 后自动关闭并重启为新版。</p>
+              <p id="updTrainerDesc" class="upd-item-desc">检查不息伴侣的 GitHub 发布页，校验 SHA-256 后自动关闭并重启为新版。</p>
               <div id="updTrainerProgWrap" class="upd-prog-wrap" hidden>
                 <div class="upd-prog-head">
                   <span id="updTrainerProgStage">正在准备...</span>
@@ -1210,9 +1209,9 @@
               <p id="copyrightText" class="copyright-body"></p>
               <p id="freewareText2" class="copyright-highlight"></p>
               <div class="btn-row">
-                <a id="linkGithub2" class="btn btn-sm btn-link" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
-                <a id="linkQuark2" class="btn btn-sm btn-link" target="_blank" rel="noopener noreferrer" data-i18n="quarkTrainer">官方夸克网盘</a>
-                <a href="https://qfile.qq.com/q/HEeMhTzJOW" class="btn btn-sm btn-link" target="_blank" rel="noopener noreferrer" data-i18n="qqFile">QQ 闪传（汉化包 + 修改器）</a>
+                <a id="linkGithub2" class="btn btn-sm btn-link" target="_blank" rel="noopener noreferrer">原版 GitHub</a>
+                <a id="linkQuark2" class="btn btn-sm btn-link" target="_blank" rel="noopener noreferrer" data-i18n="quarkTrainer">原版夸克网盘</a>
+                <a href="https://qfile.qq.com/q/HEeMhTzJOW" class="btn btn-sm btn-link" target="_blank" rel="noopener noreferrer" data-i18n="qqFile">原版 QQ 闪传（汉化包 + 修改器）</a>
               </div>
             </div>
           </aside>
@@ -1255,7 +1254,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <!-- Ctrl+K Command Palette Modal -->
+  <!-- Command Palette Modal -->
   <dialog id="cmdPalette" class="cmd-dialog" closedby="any" aria-label="Command palette">
     <div class="cmd-shell">
       <div class="cmd-input-row">
@@ -1269,8 +1268,6 @@
         <span data-i18n="cmdHintNav">↑↓ 选择</span>
         <span data-i18n="cmdHintExec">↵ 执行</span>
         <span data-i18n="cmdHintEsc">Esc 关闭</span>
-        <span class="cmd-footer-spacer"></span>
-        <span>Ctrl+1..5 · Ctrl+K</span>
       </div>
     </div>
   </dialog>
@@ -1303,7 +1300,7 @@
       <div class="modal-header">
         <h1 id="riskConfirmTitle" class="modal-title risk-title" data-i18n="riskConfirmTitle">启用风险模式？</h1>
       </div>
-      <p id="riskConfirmDesc" class="hint" data-i18n="riskConfirmDesc">风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，F7 仍限本地单人王国。启用后可能导致联机不同步、回滚、掉线、崩溃或存档异常，风险由玩家自行承担。重启修改器后恢复默认。</p>
+      <p id="riskConfirmDesc" class="hint" data-i18n="riskConfirmDesc">风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，免费升级仍限本地单人王国。启用后可能导致联机不同步、回滚、掉线、崩溃或存档异常，风险由玩家自行承担。重启修改器后恢复默认。</p>
       <div class="modal-actions">
         <span></span>
         <div class="modal-actions-right">

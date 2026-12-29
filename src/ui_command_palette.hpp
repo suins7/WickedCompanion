@@ -377,8 +377,8 @@ private:
                 DrawHLine(hdc, S(12), cr.right - S(12), cr.bottom - S(28), RGB(0x2B, 0x26, 0x20));
                 if (fonts_) {
                     DrawTextStyled(hdc,
-                                   isEn_ ? L"↑↓ Select    Enter Execute    Esc Close    Ctrl+K Toggle"
-                                         : L"↑↓ 选择    Enter 执行    Esc 关闭    Ctrl+K 呼出",
+                                   isEn_ ? L"↑↓ Select    Enter Execute    Esc Close"
+                                         : L"↑↓ 选择    Enter 执行    Esc 关闭",
                                    footRc, fonts_->small, kTextMutedLift,
                                    DT_CENTER | DT_VCENTER | DT_SINGLELINE);
                 }

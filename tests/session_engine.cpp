@@ -950,7 +950,7 @@ struct EngineFixture {
         predicted.frame.put(kOffFrameNumber, 10);
         online = tick();
         assert(!online.isSoloRealm && !online.realmTime.writable && !online.weather.writable);
-        assert(!online.vendorsCanRestock && !online.finley.canRestock && !online.qol.losslessFishingAvailable);
+        assert(!online.vendorsCanRestock && !online.finley.canRestock && !online.qol.ignoreTraitReqsAvailable);
         assert(!online.simBridgeReady && !online.shortcutBridgeReady);
         auto rev = online.worldRevision;
         CheckHttp(engine);
@@ -1087,7 +1087,7 @@ struct EngineFixture {
         predicted.frame.link(kOffFrameGlobals, globalsP);
         auto checkFishing = [&](bool enabled) {
             for (auto* g : {&globalsV, &globalsP}) {
-                assert(g->data[kOffGlobalsLosslessFishing] == uint8_t(enabled));
+                assert(g->data[kOffGlobalsIgnoreTraitReqs] == uint8_t(enabled));
                 assert(g->data[kOffGlobalsRareOnlyFishing] == uint8_t(enabled));
             }
         };
@@ -1096,11 +1096,11 @@ struct EngineFixture {
             assert(solo.realmWriteAllowed && solo.accessMode == AccessMode::Default);
             TogglePatch patch{};
             patch.lockHp = true;
-            patch.qol.emplace().losslessFishing = true;
+            patch.qol.emplace().ignoreTraitReqs = true;
             patch.qol->rareOnlyFishing = true;
             assert(engine.SetToggles(solo.worldRevision, patch));
             const auto on = tick();
-            assert(on.lockHp && on.qol.losslessFishing && on.qol.rareOnlyFishing);
+            assert(on.lockHp && on.qol.ignoreTraitReqs && on.qol.rareOnlyFishing);
             checkFishing(true);
             assert(engine.RequestSetLevel(solo.worldRevision, 44));
             worker.simBridgeInstalled = true; // Inert teardown sentinel, as in resolveTransientRetry.
@@ -1116,7 +1116,7 @@ struct EngineFixture {
                 const auto paused = engine.GetSnapshot();
                 assert(!paused.inWorld && !paused.writeAllowed && !paused.realmWriteAllowed);
                 assert(paused.worldRevision != revision && !worker.simBridgeInstalled);
-                assert(!paused.lockHp && !paused.qol.losslessFishing && !paused.qol.rareOnlyFishing);
+                assert(!paused.lockHp && !paused.qol.ignoreTraitReqs && !paused.qol.rareOnlyFishing);
                 assert(worker.commandQueue.empty() && !engine.RequestSetLevel(revision, 55));
                 checkFishing(false);
             }
@@ -1126,9 +1126,9 @@ struct EngineFixture {
         auto checkReturn = [&](bool resume) {
             const auto back = tick();
             assert(back.inWorld && back.realmWriteAllowed);
-            assert(back.lockHp == resume && back.qol.losslessFishing == resume && back.qol.rareOnlyFishing == resume);
+            assert(back.lockHp == resume && back.qol.ignoreTraitReqs == resume && back.qol.rareOnlyFishing == resume);
             const auto settled = tick();
-            assert(settled.lockHp == resume && settled.qol.losslessFishing == resume && settled.qol.rareOnlyFishing == resume);
+            assert(settled.lockHp == resume && settled.qol.ignoreTraitReqs == resume && settled.qol.rareOnlyFishing == resume);
             checkFishing(resume);
             assert(worker.commandQueue.empty() && verified.currentLevel() == 11 && predicted.currentLevel() == 11);
         };
@@ -1145,7 +1145,7 @@ struct EngineFixture {
             const auto ro = tick();
             assert(ro.inWorld && ro.hasVerifiedFrame && ro.hasPredictedFrame);
             assert(worker.activeAccess == WorldAccess::Unverified && !ro.writeAllowed && !ro.realmWriteAllowed);
-            assert(!ro.lockHp && !ro.qol.losslessFishing && !ro.qol.rareOnlyFishing);
+            assert(!ro.lockHp && !ro.qol.ignoreTraitReqs && !ro.qol.rareOnlyFishing);
             assert(!worker.simBridgeInstalled && worker.commandQueue.empty() && worker.pausedSolo);
             assert(!engine.SetLockHp(rev, true) && !engine.RequestSetLevel(ro.worldRevision, 55));
             checkFishing(false);
@@ -1271,7 +1271,7 @@ struct EngineFixture {
         interrupt();
         engine.SetAccessMode(AccessMode::ReadOnly);
         const auto ro = tick();
-        assert(!ro.writeAllowed && !ro.lockHp && !ro.qol.losslessFishing && !ro.qol.rareOnlyFishing);
+        assert(!ro.writeAllowed && !ro.lockHp && !ro.qol.ignoreTraitReqs && !ro.qol.rareOnlyFishing);
         engine.SetAccessMode(AccessMode::Default);
         checkReturn(false);
         interrupt();
@@ -1279,7 +1279,7 @@ struct EngineFixture {
         quantum.put(kOffQuantumMode, 0);
         net.link(0, view);
         const auto shared = tick();
-        assert(shared.coopAvailable && !shared.lockHp && !shared.qol.losslessFishing && !shared.qol.rareOnlyFishing);
+        assert(shared.coopAvailable && !shared.lockHp && !shared.qol.ignoreTraitReqs && !shared.qol.rareOnlyFishing);
         net.link(0, localClass);
         quantum.put(kOffQuantumMode, 1);
         session.put(kOffSessionDefinitionType, 1);
@@ -1306,10 +1306,10 @@ struct EngineFixture {
             assert(solo.inWorld && solo.realmWriteAllowed && solo.accessMode == AccessMode::Default);
             TogglePatch patch{};
             patch.lockHp = true;
-            patch.qol.emplace().losslessFishing = true;
+            patch.qol.emplace().ignoreTraitReqs = true;
             assert(engine.SetToggles(solo.worldRevision, patch));
             const auto on = tick();
-            assert(on.lockHp && on.qol.losslessFishing);
+            assert(on.lockHp && on.qol.ignoreTraitReqs);
             assert(engine.RequestSetLevel(solo.worldRevision, 44));
             return solo.worldRevision;
         };
@@ -1322,7 +1322,7 @@ struct EngineFixture {
         setHeroEntity(predicted, respawnedVer);
         const auto afterVer = tick();
         assert(afterVer.inWorld && afterVer.realmWriteAllowed && afterVer.worldRevision != rev1);
-        assert(afterVer.lockHp && afterVer.qol.losslessFishing);
+        assert(afterVer.lockHp && afterVer.qol.ignoreTraitReqs);
         assert(worker.commandQueue.empty() && verified.currentLevel() == 11 && predicted.currentLevel() == 11);
 
         assert(engine.RequestSetLevel(afterVer.worldRevision, 45));
@@ -1331,13 +1331,13 @@ struct EngineFixture {
         setHeroEntity(predicted, teleportedIdx);
         const auto afterIdx = tick();
         assert(afterIdx.inWorld && afterIdx.realmWriteAllowed && afterIdx.worldRevision != afterVer.worldRevision);
-        assert(afterIdx.lockHp && afterIdx.qol.losslessFishing);
+        assert(afterIdx.lockHp && afterIdx.qol.ignoreTraitReqs);
         assert(worker.commandQueue.empty() && verified.currentLevel() == 11 && predicted.currentLevel() == 11);
 
         // Direct characterRef change on same session must still hard-reset toggles.
         for (auto* f : {&verified, &predicted}) f->hero.put(32 + kOffHeroCharacterRef, 8);
         const auto diffChar = tick();
-        assert(diffChar.inWorld && !diffChar.lockHp && !diffChar.qol.losslessFishing);
+        assert(diffChar.inWorld && !diffChar.lockHp && !diffChar.qol.ignoreTraitReqs);
         for (auto* f : {&verified, &predicted}) f->hero.put(32 + kOffHeroCharacterRef, 7);
         setHeroEntity(verified, localHero);
         setHeroEntity(predicted, localHero);
@@ -1354,7 +1354,7 @@ struct EngineFixture {
         assert(!tick().writeAllowed && worker.pausedSolo);
         session.put(kOffSessionDefinitionType, 1);
         const auto unvBack = tick();
-        assert(unvBack.inWorld && unvBack.realmWriteAllowed && unvBack.lockHp && unvBack.qol.losslessFishing);
+        assert(unvBack.inWorld && unvBack.realmWriteAllowed && unvBack.lockHp && unvBack.qol.ignoreTraitReqs);
         assert(verified.currentLevel() == 11 && predicted.currentLevel() == 11);
 
         const auto revUna = enableToggles();
@@ -1366,7 +1366,7 @@ struct EngineFixture {
         setHeroEntity(predicted, teleportedIdx);
         verified.frame.put(kOffFrameVerified, uint8_t{1});
         const auto unaBack = tick();
-        assert(unaBack.inWorld && unaBack.realmWriteAllowed && unaBack.lockHp && unaBack.qol.losslessFishing);
+        assert(unaBack.inWorld && unaBack.realmWriteAllowed && unaBack.lockHp && unaBack.qol.ignoreTraitReqs);
 
         // 3) PlayerNotInserted (sessionState == Running, insertedPlayer == 0) pauses safely and resumes.
         const auto revPni = enableToggles();
@@ -1379,7 +1379,7 @@ struct EngineFixture {
         setHeroEntity(predicted, localHero);
         session.put(kOffSessionInsertedPlayer, uint8_t{1});
         const auto pniBack = tick();
-        assert(pniBack.inWorld && pniBack.lockHp && pniBack.qol.losslessFishing);
+        assert(pniBack.inWorld && pniBack.lockHp && pniBack.qol.ignoreTraitReqs);
 
         // PlayerNotInserted with handleId change must reject resume.
         enableToggles();
@@ -1402,7 +1402,7 @@ struct EngineFixture {
         assert(!engine.GetSnapshot().inWorld && !engine.GetSnapshot().lockHp && worker.pausedSolo);
         setHeroEntity(predicted, respawnedVer);
         const auto hmBack = tick();
-        assert(hmBack.inWorld && hmBack.lockHp && hmBack.qol.losslessFishing);
+        assert(hmBack.inWorld && hmBack.lockHp && hmBack.qol.ignoreTraitReqs);
 
         players.link(kOffPlayersLocalPlayerState, localView);
         localView.put(kOffPlayerViewPlayerRef, 1);
@@ -1415,7 +1415,7 @@ struct EngineFixture {
         assert(!engine.GetSnapshot().inWorld && !engine.GetSnapshot().lockHp && worker.pausedSolo);
         localView.put(kOffPlayerViewHeroEnt, teleportedIdx);
         const auto lvmBack = tick();
-        assert(lvmBack.inWorld && lvmBack.lockHp && lvmBack.qol.losslessFishing);
+        assert(lvmBack.inWorld && lvmBack.lockHp && lvmBack.qol.ignoreTraitReqs);
         players.put(kOffPlayersLocalPlayerState, uintptr_t{0});
 
         // 5) Mid-tick RefreshWritableWorld catching Local -> Local hero recreation (#34):
@@ -1460,7 +1460,7 @@ struct EngineFixture {
             assert(worker.pausedSolo && worker.commandQueue.empty());
             assert(verified.currentLevel() == 11 && predicted.currentLevel() == 11);
             const auto midResumed = tick();
-            assert(midResumed.inWorld && midResumed.realmWriteAllowed && midResumed.lockHp && midResumed.qol.losslessFishing);
+            assert(midResumed.inWorld && midResumed.realmWriteAllowed && midResumed.lockHp && midResumed.qol.ignoreTraitReqs);
 
             // Contrast: mid-tick characterRef change must NOT set loadingDuringWrite and must hard-reset.
             enableToggles();
@@ -1555,12 +1555,158 @@ struct EngineFixture {
         std::puts("PASS solo snow, heavy rain, storm and light rain in both frames, weather readback and auto");
     }
 
-    void soloControls() {
-        auto setLossless = [&](uint64_t rev, bool on) {
-            TogglePatch p{};
-            p.qol.emplace().losslessFishing = on;
-            return engine.SetToggles(rev, p);
+    // 不息伴侣：采矿、伐木、挖掘、钓鱼自动完美只改当前动作的实例数据。
+    void perfectGather() {
+        namespace pg = perfect_gather;
+        struct Side { Block action, frameHeap, heap, list, slots, data; };
+        auto sides = std::make_unique<std::array<Side, 2>>();
+        FrameFixture* frames[] = {&verified, &predicted};
+        constexpr int id = 13;
+        constexpr uint32_t ptr = 0x200;
+        for (int i = 0; i < 2; ++i) {
+            auto& f = *frames[i]; auto& s = (*sides)[i];
+            f.frame.put(kOffFrameSparseSetsLength, id + 1);
+            for (auto ref : {localHero, peerHero}) f.masks.put(ref.index * 8, 0x3ffe);
+            SparseSetRaw ss{};
+            ss.componentId = id; ss.componentStride = pg::kActionComponentSize; ss.count = 1;
+            ss.denseBlockCapacity = 4; ss.denseBlockOffset = 32;
+            ss.denseBlockSize = 32 + 4 * pg::kActionComponentSize; ss.denseBlockArrayCount = 1;
+            ss.lookupPtr = f.lookup.addr(); f.blocks.link(id * 8, s.action);
+            ss.denseBlockArray = f.blocks.addr() + id * 8; f.sets.put(id * kSparseSetStride, ss);
+            s.action.put(0, localHero);
+            f.frame.link(kOffFrameHeap, s.frameHeap); s.frameHeap.link(0x10, s.heap); s.heap.link(0x10, s.list);
+            s.heap.put(0x38, uint32_t{0x1000}); s.heap.put(0x44, uint32_t{12});
+            s.list.link(0, s.slots); s.list.put(8, 1); s.list.put(12, 8); s.slots.link(0, s.data);
+        }
+        worker.compIds.action = id;
+        auto act = [&](int64_t guid, int64_t time, int state, int size, uint32_t p = ptr) {
+            for (auto& s : *sides) {
+                std::memset(s.data.data, 0, sizeof s.data.data);
+                s.action.put(32 + 0x250, time); s.action.put(32 + 0x280, state); s.action.put(32 + 0x2A0, guid);
+                s.action.put(32 + 0x2DC, size); s.action.put(32 + 0x2FC, p);
+            }
         };
+        auto clean = [&] {
+            for (auto& s : *sides) for (uint8_t b : s.data.data) if (b) return false;
+            return true;
+        };
+        auto set = [&](bool on) { TogglePatch p{}; p.qol.emplace().perfectGather = on; return engine.SetToggles(tick().worldRevision, p); };
+        constexpr int64_t pick = 2733827541933114668LL, near_ = 60000, hoe = 3028569114936398263LL;
+        assert(tick().qol.perfectGatherAvailable);
+        act(pick, near_, 0, 88); tick(); assert(clean());                 // 没打开就不写
+        assert(set(true) && tick().qol.perfectGather);
+        for (const auto& g : pg::kGatherActions) {
+            act(g.guid, g.perfectTime - 1000, 0, 88); tick();
+            for (auto& s : *sides) assert(s.data.number(ptr + 0x40) == 11 && s.data.number(ptr + 0x48) == 0xF5C3);
+        }
+        act(pick, near_, 0, 88); for (auto& s : *sides) s.data.put(ptr + 0x40, 21); tick(); // 按早了也改成完美
+        for (auto& s : *sides) assert(s.data.number(ptr + 0x40) == 11);
+        act(pick, 0x1000, 0, 88); tick(); assert(clean());                // 还没到时间
+        act(pick, 64444, 0, 88); tick(); assert(clean());                 // 已经过了命中时刻
+        act(hoe, near_, 0, 88); tick(); assert(clean());                  // 别的动作
+        act(pick, near_, 0, 48); tick(); assert(clean());                 // 数据块大小不对
+        act(pick, near_, 0, 88, 0); tick(); assert(clean());              // 没有数据块
+        auto fish = [&](int state, int tracking, int64_t progress, int64_t elapsed) {
+            act(pg::kFishingAction, 0, state, 360);
+            for (auto& s : *sides) {
+                s.data.put(ptr + 0xE8, progress); s.data.put(ptr + 0x108, elapsed);
+                s.data.put(ptr + 0x128, int64_t{0xF000}); s.data.put(ptr + 0x164, uint8_t(tracking));
+            }
+            tick();
+            int done = 0;
+            for (auto& s : *sides) {
+                int64_t v[2]; std::memcpy(v, s.data.data + ptr + 0x128, 16);
+                if (s.data.number(ptr + 0xE8) == 0x10000 && v[0] == 0 && v[1] == pg::kFullPerfectBank) ++done;
+                else assert(s.data.number(ptr + 0xE8) == progress && v[0] == 0xF000 && v[1] == 0);
+            }
+            return done;
+        };
+        assert(fish(1, 1, 22938, 0x5000) == 2);
+        assert(fish(1, 0, 22938, 0x5000) == 0); // 还没咬钩
+        assert(fish(1, 1, 22938, 0x1000) == 0); // 刚咬钩
+        assert(fish(2, 1, 22938, 0x5000) == 0); // 已在收尾
+        assert(fish(1, 1, 0, 0x5000) == 0);     // 已经失败
+        act(pick, near_, 0, 88); assert(set(false)); tick(); tick();
+        for (auto& s : *sides) std::memset(s.data.data, 0, sizeof s.data.data);
+        tick(); assert(clean() && !tick().qol.perfectGather);
+        assert(set(true)); engine.SetAccessMode(AccessMode::ReadOnly); tick();
+        for (auto& s : *sides) std::memset(s.data.data, 0, sizeof s.data.data);
+        const auto ro = tick(); assert(clean() && !ro.qol.perfectGather && !ro.qol.perfectGatherAvailable);
+        std::puts("PASS perfect gather and fishing: every tool, timing, wrong actions, bad data, off and read-only");
+    }
+
+    // 不息伴侣：自动弹反和自动闪避的开关、可用条件、线程启停。判断本身在 tests/combat_assist.cpp。
+    void combatAssist() {
+        namespace ca = combat_assist;
+        struct Side { Block action, tx, ai, proj, globals; };
+        auto sides = std::make_unique<std::array<Side, 2>>();
+        FrameFixture* frames[] = {&verified, &predicted};
+        constexpr int kA = 13, kT = 14, kI = 15, kP = 16;
+        for (int i = 0; i < 2; ++i) {
+            auto& f = *frames[i]; auto& s = (*sides)[i];
+            f.frame.put(kOffFrameSparseSetsLength, kP + 1);
+            for (auto ref : {localHero, peerHero}) f.masks.put(ref.index * 8, 0x1fffe);
+            auto add = [&](int id, int stride, int count, Block& b) {
+                SparseSetRaw ss{};
+                ss.componentId = id; ss.componentStride = stride; ss.count = count;
+                ss.denseBlockCapacity = 1; ss.denseBlockOffset = 8; ss.denseBlockSize = 8 + stride; ss.denseBlockArrayCount = 1;
+                ss.lookupPtr = f.lookup.addr(); f.blocks.link(id * 8, b);
+                ss.denseBlockArray = f.blocks.addr() + id * 8; f.sets.put(id * kSparseSetStride, ss);
+                b.put(0, localHero);
+            };
+            add(kA, ca::kActionStride, 1, s.action); add(kT, ca::kTransformStride, 1, s.tx); 
+            add(kI, ca::kAiStride, 0, s.ai); add(kP, ca::kProjectileStride, 0, s.proj);
+            f.frame.link(kOffFrameGlobals, s.globals); s.globals.put(0x10, int64_t{0x10000 / 60}); f.frame.put(kOffFrameNumber, 1000); f.health.put(32, int64_t{50 * kFpOne});
+        }
+        auto& c = worker.compIds;
+        c.action = kA; c.transformComp = kT; c.aiController = kI; c.projectile = kP;
+        auto set = [&](std::optional<bool> block, std::optional<bool> dodge) {
+            TogglePatch p{}; auto& q = p.qol.emplace(); q.autoParry = block; q.autoDodge = dodge;
+            return engine.SetToggles(tick().worldRevision, p);
+        };
+        assert(!tick().qol.autoParryAvailable && !set(true, {}) && !set({}, true)); // 桥没装好时不能打开
+
+        auto mailbox = std::make_unique<std::array<uint8_t, kSimBridgeAllocSz>>();
+        SimBridgeMailbox initial{};
+        initial.magic = kSimBridgeMagic; initial.stubVersion = kSimBridgeVersion; initial.layoutTag = kSimBridgeLayout;
+        initial.origUpdate = localClass.addr();
+        std::memcpy(mailbox->data() + kSimBridgePageSz, &initial, sizeof(initial));
+        uintptr_t slot = reinterpret_cast<uintptr_t>(mailbox->data());
+        worker.simRemoteBase = slot; worker.simTargets.vtableSlotAddr = reinterpret_cast<uintptr_t>(&slot);
+        worker.simTargets.origUpdate = localClass.addr(); worker.simBridgeInstalled = true;
+        auto box = [&] { ca::BridgeCombat b; std::memcpy(&b, mailbox->data() + kSimBridgePageSz + offsetof(SimBridgeMailbox, combat), sizeof b); return b; };
+        assert(tick().qol.autoParryAvailable && tick().qol.autoDodgeAvailable);
+
+        worker.combat.threaded = false;
+        assert(set(true, {})); auto s = tick(); assert(s.qol.autoParry && !s.qol.autoDodge && worker.combat.Enabled());
+        assert(worker.combat.StepOnce() && box().header.enabled == 1 && box().header.playerRef >= 1);
+        assert(box().hero.index == localHero.index && box().hero.version == localHero.version && box().compTransform == kT);
+        assert(set({}, true)); s = tick(); assert(s.qol.autoParry && s.qol.autoDodge);
+        assert(set(false, {})); s = tick(); assert(!s.qol.autoParry && s.qol.autoDodge && worker.combat.Enabled());
+        assert(set({}, false)); tick(); assert(!worker.combat.Enabled() && box().header.enabled == 0 && !worker.combat.StepOnce());
+
+        // 真的用线程跑：能自己启动，关掉以后不再写。
+        worker.combat.threaded = true;
+        assert(set(true, true)); tick();
+        for (int i = 0; i < 200 && box().header.enabled == 0; ++i) Sleep(5);
+        assert(box().header.enabled == 1);
+        engine.SetAccessMode(AccessMode::ReadOnly);
+        const auto ro = tick();
+        assert(!ro.qol.autoParry && !ro.qol.autoDodge && !ro.qol.autoParryAvailable && !worker.combat.Enabled() && box().header.enabled == 0);
+        Sleep(30); assert(box().header.enabled == 0);
+        engine.SetAccessMode(AccessMode::Default); tick();
+        worker.simRemoteBase = slot = reinterpret_cast<uintptr_t>(mailbox->data()); worker.simBridgeInstalled = true;
+        assert(tick().qol.autoDodgeAvailable && set(true, true)); tick();
+        for (int i = 0; i < 200 && box().header.enabled == 0; ++i) Sleep(5);
+        assert(box().header.enabled == 1);
+        quantum.put(0x90, 0); tick();                                     // 变成联机：立刻停
+        assert(!worker.combat.Enabled() && box().header.enabled == 0);
+        quantum.put(0x90, 1);
+        worker.simBridgeInstalled = false; worker.simRemoteBase = 0;
+        std::puts("PASS auto parry and dodge switches: availability, independence, thread start, off, read-only and online");
+    }
+
+    void soloControls() {
         auto setIgnoreTrait = [&](uint64_t rev, bool on) {
             TogglePatch p{};
             p.qol.emplace().ignoreTraitReqs = on;
@@ -1575,8 +1721,8 @@ struct EngineFixture {
         verified.frame.link(kOffFrameGlobals, globalsV);
         const auto partial = tick();
         assert(partial.realmTime.available && partial.weather.available);
-        assert(!partial.realmTime.writable && !partial.weather.writable && !partial.qol.losslessFishingAvailable);
-        assert(!setLossless(partial.worldRevision, true));
+        assert(!partial.realmTime.writable && !partial.weather.writable && !partial.qol.ignoreTraitReqsAvailable);
+        assert(!setIgnoreTrait(partial.worldRevision, true));
         predicted.frame.link(kOffFrameGlobals, globalsP);
         globalsP.put(kOffGlobalsRareOnlyFishing, uint8_t{1});
         auto solo = tick();
@@ -1584,51 +1730,47 @@ struct EngineFixture {
         TogglePatch mixed{};
         mixed.lockHp = true;
         auto& mixedQol = mixed.qol.emplace();
-        mixedQol.losslessFishing = true;
+        mixedQol.ignoreTraitReqs = true;
         mixedQol.infinitePoise = true;
         assert(!engine.SetToggles(solo.worldRevision, mixed)); // unsupported poise vetoes the entire request
         const auto rejected = tick();
-        assert(!rejected.lockHp && !rejected.qol.losslessFishing && !rejected.qol.infinitePoise);
-        assert(globalsV.data[kOffGlobalsLosslessFishing] == 0);
+        assert(!rejected.lockHp && !rejected.qol.ignoreTraitReqs && !rejected.qol.infinitePoise);
+        assert(globalsV.data[kOffGlobalsIgnoreTraitReqs] == 0);
         assert(setIgnoreTrait(solo.worldRevision, true));
-        assert(setLossless(solo.worldRevision, true));
         assert(setRareOnly(solo.worldRevision, true));
         const auto on = tick();
-        assert(on.qol.ignoreTraitReqs && on.qol.losslessFishing && on.qol.rareOnlyFishing);
+        assert(on.qol.ignoreTraitReqs && on.qol.rareOnlyFishing);
         for (auto* block : {&globalsV, &globalsP}) {
             assert(block->data[kOffGlobalsIgnoreTraitReqs] == 1);
-            assert(block->data[kOffGlobalsLosslessFishing] == 1);
             assert(block->data[kOffGlobalsRareOnlyFishing] == 1);
         }
         assert(setIgnoreTrait(solo.worldRevision, false));
-        assert(setLossless(solo.worldRevision, false));
         assert(setRareOnly(solo.worldRevision, false));
         const auto off = tick();
-        assert(!off.qol.ignoreTraitReqs && !off.qol.losslessFishing && !off.qol.rareOnlyFishing);
+        assert(!off.qol.ignoreTraitReqs && !off.qol.rareOnlyFishing);
         for (auto* block : {&globalsV, &globalsP}) {
             assert(block->data[kOffGlobalsIgnoreTraitReqs] == 0);
-            assert(block->data[kOffGlobalsLosslessFishing] == 0);
         }
         assert(globalsV.data[kOffGlobalsRareOnlyFishing] == 0);
         assert(globalsP.data[kOffGlobalsRareOnlyFishing] == 1);
         session.put(kOffSessionDefinitionType, 2);
         const auto readOnly = tick();
         assert(!readOnly.writeAllowed && !readOnly.isSoloRealm);
-        assert(!readOnly.realmTime.writable && !readOnly.weather.writable && !readOnly.qol.losslessFishingAvailable);
+        assert(!readOnly.realmTime.writable && !readOnly.weather.writable && !readOnly.qol.ignoreTraitReqsAvailable);
         quantum.put(kOffQuantumMode, 0);
         net.link(0, view);
         const auto shared = tick();
         assert(shared.coopAvailable && shared.writeAllowed && !shared.realmWriteAllowed);
         assert(!shared.isSoloRealm && !shared.realmTime.writable && !shared.weather.writable);
-        assert(!shared.qol.ignoreTraitReqsAvailable && !shared.qol.losslessFishingAvailable);
-        assert(!setLossless(shared.worldRevision, true));
-        assert(!engine.GetSnapshot().lastActionSuccess && !tick().qol.losslessFishing);
+        assert(!shared.qol.ignoreTraitReqsAvailable && !shared.qol.rareOnlyFishingAvailable);
+        assert(!setIgnoreTrait(shared.worldRevision, true));
+        assert(!engine.GetSnapshot().lastActionSuccess && !tick().qol.ignoreTraitReqs);
         net.link(0, localClass);
         quantum.put(kOffQuantumMode, 1);
         session.put(kOffSessionDefinitionType, 1);
         const auto returned = tick();
         assert(returned.realmWriteAllowed && returned.worldRevision != solo.worldRevision);
-        assert(!setLossless(solo.worldRevision, true));
+        assert(!setIgnoreTrait(solo.worldRevision, true));
         assert(!engine.RequestSetTimeOfDayHour(solo.worldRevision, 6));
         assert(!engine.RequestSetWeatherPreset(solo.worldRevision, 3));
         assert(!engine.RequestRestockAllVendors(solo.worldRevision));
@@ -1636,12 +1778,12 @@ struct EngineFixture {
         mixedQol.infinitePoise.reset();
         assert(engine.SetToggles(returned.worldRevision, mixed));
         const auto accepted = engine.GetSnapshot();
-        assert(accepted.lockHp && accepted.qol.losslessFishing && accepted.toggleRevision > returned.toggleRevision);
-        assert(tick().qol.losslessFishing && globalsV.data[kOffGlobalsLosslessFishing] == 1);
+        assert(accepted.lockHp && accepted.qol.ignoreTraitReqs && accepted.toggleRevision > returned.toggleRevision);
+        assert(tick().qol.ignoreTraitReqs && globalsV.data[kOffGlobalsIgnoreTraitReqs] == 1);
         session.put(kOffSessionDefinitionType, 2);
         const auto disconnected = tick();
-        assert(!disconnected.lockHp && !disconnected.qol.losslessFishing);
-        assert(globalsV.data[kOffGlobalsLosslessFishing] == 0 && globalsP.data[kOffGlobalsLosslessFishing] == 0);
+        assert(!disconnected.lockHp && !disconnected.qol.ignoreTraitReqs);
+        assert(globalsV.data[kOffGlobalsIgnoreTraitReqs] == 0 && globalsP.data[kOffGlobalsIgnoreTraitReqs] == 0);
         std::puts("PASS solo-only capabilities and independent frame restoration after switching off the last control");
     }
 
@@ -3203,6 +3345,8 @@ int main() {
     std::make_unique<nrfw::EngineFixture>()->soloLoadingRecovery();
     std::make_unique<nrfw::EngineFixture>()->soloTeleportAndHeroRecreation();
     std::make_unique<nrfw::EngineFixture>()->soloControls();
+    std::make_unique<nrfw::EngineFixture>()->perfectGather();
+    std::make_unique<nrfw::EngineFixture>()->combatAssist();
     std::make_unique<nrfw::EngineFixture>()->soloWeather();
     std::make_unique<nrfw::EngineFixture>()->accessModeOverrides();
     std::make_unique<nrfw::EngineFixture>()->forgedItemIdentity();

@@ -68,6 +68,7 @@ import {
   FREEWARE_BANNER_ZH,
   FOOTER_STAMP_EN,
   FOOTER_STAMP_ZH,
+  EDITION_URL,
   GITHUB_URL,
   QUARK_TRAINER_URL,
   QUARK_ZH_URL,
@@ -184,7 +185,7 @@ const I18N_DICT = {
   hp: ['生命 HP', 'HP'],
   stamina: ['体力 Stamina', 'Stamina'],
   focus: ['专注 Focus', 'Focus'],
-  secToggles: ['实时开关 (F1–F7)', 'Live Toggles (F1–F7)'],
+  secToggles: ['实时开关', 'Live Toggles'],
   togglesCatHint: ['生存 · 制作与经济', 'Survival · Economy'],
   tgCatSurvival: ['生存与战斗防护', 'Survival & Crafting'],
   tgCatQol: ['体验增强 (QoL · 安全可还原)', 'Quality of Life (Restorable)'],
@@ -348,7 +349,7 @@ const I18N_DICT = {
   colStatus: ['状态', 'Status'],
   colAction: ['操作', 'Action'],
   secUpdatesMain: ['软件与汉化更新', 'Software & ZH Updates'],
-  secTrainerUpdate: ['修改器版本与更新', 'Trainer Updates'],
+  secTrainerUpdate: ['不息伴侣（非官方）', 'Wicked Companion (Unofficial)'],
   secZhPatch: ['nrfw_zh 汉化包状态', 'nrfw_zh Patch Status'],
   secLanInfo: ['LAN 连接与安全', 'LAN Connection & Security'],
   secCaps: ['引擎能力与音效设置', 'Capabilities & Audio'],
@@ -360,8 +361,8 @@ const I18N_DICT = {
   gameDir: ['游戏目录', 'Game Directory'],
   updateState: ['状态', 'Status'],
   checkUpdates: ['立即检测更新', 'Check Updates'],
-  quarkTrainer: ['夸克网盘下载', 'Quark Drive'],
-  qqFile: ['QQ 闪传（汉化包 + 修改器）', 'QQ File (ZH + Trainer)'],
+  quarkTrainer: ['原版夸克网盘', 'Official Quark Drive'],
+  qqFile: ['原版 QQ 闪传（汉化包 + 修改器）', 'Official QQ File (ZH + Trainer)'],
   quarkZh: ['汉化夸克网盘', 'Quark (ZH Patch)'],
   hotReload: ['F9 热重载汉化', 'F9 Hot-Reload'],
   hostName: ['主机名', 'Host'],
@@ -379,8 +380,8 @@ const I18N_DICT = {
   modeDefault: ['恢复默认（自动检测）', 'Auto Detect (Default)'],
   riskConfirmTitle: ['启用风险模式？', 'Enable Risk Mode?'],
   riskConfirmDesc: [
-    '风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，F7 仍限本地单人王国。启用后可能导致联机不同步、回滚、掉线、崩溃或存档异常，风险由玩家自行承担。重启修改器后恢复默认。',
-    'Risk Mode relaxes write restrictions in co-op or unverified sessions. On builds 37072 and 37081, F7 still requires a local solo realm. Risk Mode can cause desync, rollbacks, disconnects, crashes, or save corruption. You assume all risk. Restarting the trainer restores the default mode.',
+    '风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，免费升级仍限本地单人王国。启用后可能导致联机不同步、回滚、掉线、崩溃或存档异常，风险由玩家自行承担。重启修改器后恢复默认。',
+    'Risk Mode relaxes write restrictions in co-op or unverified sessions. On builds 37072 and 37081, free upgrades still require a local solo realm. Risk Mode can cause desync, rollbacks, disconnects, crashes, or save corruption. You assume all risk. Restarting the trainer restores the default mode.',
   ],
   riskConfirmBtn: ['风险自负并启用', 'Assume Risk & Enable'],
   pinDialogDesc: [
@@ -700,10 +701,10 @@ function applyStaticI18n() {
   const lang = getLang();
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
   document.title = t(
-    '恶意不息 Open Beta 修改器 [永久免费] — MoonKnight (Venompool888)',
-    'NRFW Open Beta Trainer [100% FREE] — MoonKnight (Venompool888)'
+    '不息伴侣 · 恶意不息 Open Beta 修改器 [永久免费] — MoonKnight (Venompool888)',
+    'Wicked Companion · NRFW Open Beta Trainer [100% FREE] — MoonKnight (Venompool888)'
   );
-  $('appTitle').textContent = t('恶意不息 Open Beta 修改器', 'NRFW Open Beta Trainer');
+  $('appTitle').textContent = t('不息伴侣（非官方）', 'Wicked Companion (Unofficial)');
   const ver = state.info?.version || state.snapshot?.version || '0.3.9';
   $('appSubtitle').textContent = t(`LAN Web Studio · v${ver}`, `LAN Web Studio · v${ver}`);
   $('btnLang').textContent = lang === 'en' ? '中文' : 'EN';
@@ -726,8 +727,11 @@ function applyStaticI18n() {
   const cleanseBtn = $('btnCleansePestilence');
   if (cleanseBtn) cleanseBtn.title = lang === 'en' ? I18N_DICT.cleansePestilenceHint[1] : I18N_DICT.cleansePestilenceHint[0];
 
-  for (const id of ['linkGithub', 'linkGithub2']) { const a = $(id); if (a) a.href = GITHUB_URL; }
-  for (const id of ['linkQuarkTrainer', 'linkQuark2']) { const a = $(id); if (a) a.href = QUARK_TRAINER_URL; }
+  // 本版的发布页用 EDITION_URL；linkGithub2 / linkQuark2 是原作者的官方地址
+  for (const id of ['linkGithub', 'linkQuarkTrainer']) { const a = $(id); if (a) a.href = EDITION_URL; }
+  { const a = $('linkGithub2'); if (a) { a.href = GITHUB_URL; a.textContent = lang === 'en' ? 'Official GitHub' : '原版 GitHub'; } }
+  { const a = $('linkQuark2'); if (a) a.href = QUARK_TRAINER_URL; }
+  { const a = $('linkQuarkTrainer'); if (a) a.textContent = lang === 'en' ? 'Open GitHub' : '前往 GitHub 下载'; }
   const qzh = $('linkQuarkZh'); if (qzh) qzh.href = QUARK_ZH_URL;
   const pinSuffix = api.getPin() ? `?pin=${encodeURIComponent(api.getPin())}` : '';
   for (const id of ['linkForgeTop', 'linkForgeTab3']) { const a = $(id); if (a) a.href = `/forge${pinSuffix}`; }
@@ -1065,7 +1069,7 @@ function renderQolToggles() {
   if (soloBadge) {
     soloBadge.textContent = !s?.inWorld ? '—'
       : s.riskModeActive ? t('风险模式', 'Risk mode')
-      : s.coopAvailable ? t('F7 和扩展仅限单人', 'F7 and extras require solo')
+      : s.coopAvailable ? t('免费升级和扩展仅限单人', 'Free upgrades and extras require solo')
       : isSolo ? t('单人离线王国', 'Solo Offline') : t('世界只读', 'World read only');
     soloBadge.className = `badge ${s?.inWorld ? (isSolo ? 'badge-green' : 'badge-amber') : 'badge-muted'}`;
   }
@@ -1217,8 +1221,8 @@ function renderVitalsAndToggles() {
   const toggles = s.toggles || {};
   const hint = document.querySelector('[data-i18n="secToggles"]');
   if (hint) hint.textContent = s.pendingToggleMask ? t('… 待本机确认，可再次点击取消', '… Pending locally. Click to cancel.')
-    : s.coopAvailable && s.writeAllowed ? t('F1–F6 仅本人，可能回滚或不同步', 'F1–F6 self only · Rollback or desync possible')
-    : t('实时开关 (F1–F7)', 'Live Toggles (F1–F7)');
+    : s.coopAvailable && s.writeAllowed ? t('生存开关仅本人，可能回滚或不同步', 'Survival toggles self only · Rollback or desync possible')
+    : t('实时开关', 'Live Toggles');
   for (const [i, btn] of document.querySelectorAll('#togglesGrid .toggle-tile').entries()) {
     btn.disabled = !s.writeAllowed;
     const key = btn.dataset.toggle;
@@ -1231,8 +1235,7 @@ function renderVitalsAndToggles() {
       btn.setAttribute('aria-pressed', pressed);
       btn.setAttribute('aria-busy', String(pending));
       const chip = btn.querySelector('.toggle-hotkey');
-      const hotkey = pending ? '…' : 'F' + (i + 1);
-      if (chip && chip.textContent !== hotkey) chip.textContent = hotkey;
+      if (chip) { chip.hidden = !pending; chip.textContent = pending ? '…' : ''; }
     }
   }
 
@@ -3965,22 +3968,22 @@ function renderUpdatesAndLan() {
     const trMeta = $('updTrainerPkgMeta');
     if (trMeta) {
       const sz = formatPkgBytes(tr.packageSizeBytes);
-      trMeta.textContent = `${tr.packageName || 'NRFW_OpenBeta_Trainer.exe'}${sz ? ` · ${sz}` : ''}`;
+      trMeta.textContent = `${tr.packageName || 'WickedCompanion.exe'}${sz ? ` · ${sz}` : ''}`;
     }
     const trDesc = $('updTrainerDesc');
     if (trDesc) {
-      trDesc.textContent = tr.statusMessage || t('检查 GitHub Release 官方安装包，校验 SHA-256 后自动关闭并重启。', 'Downloads official installer, verifies SHA-256, and restarts.');
+      trDesc.textContent = tr.statusMessage || t('检查不息伴侣的 GitHub 发布页，校验 SHA-256 后自动关闭并重启。', "Downloads this edition's build, verifies SHA-256, and restarts.");
       trDesc.className = `upd-item-desc${trDone ? ' is-ok' : ''}`;
     }
     const btnTr = $('btnApplyTrainer'), qkTr = $('linkQuarkTrainer');
-    const trShowQuark = useQuark || !tr.directDownloadReady;
+    const trShowQuark = !tr.directDownloadReady;
     if (btnTr && qkTr) {
       if (trDone) {
         btnTr.hidden = false; qkTr.hidden = true; btnTr.disabled = true; btnTr.textContent = t('已是最新版', 'Up to date');
       } else if (trBusy) {
         btnTr.hidden = false; qkTr.hidden = true; btnTr.disabled = true; btnTr.textContent = tr.phase === 9 ? t('即将重启...', 'Restarting...') : t('更新中...', 'Updating...');
       } else if (trShowQuark && tr.updateAvailable) {
-        btnTr.hidden = true; qkTr.hidden = false; qkTr.href = tr.externalUrl || QUARK_TRAINER_URL;
+        btnTr.hidden = true; qkTr.hidden = false; qkTr.href = tr.externalUrl || EDITION_URL;
       } else {
         btnTr.hidden = false; qkTr.hidden = true; btnTr.disabled = !tr.updateAvailable; btnTr.textContent = t('更新并重启', 'Update & Restart');
       }
@@ -3997,7 +4000,7 @@ function renderUpdatesAndLan() {
     }
     if ($('updTrainerSha')) {
       const sha = tr.packageSha256 || '';
-      $('updTrainerSha').textContent = sha.length >= 24 ? `SHA-256: ${sha.slice(0, 14)}…${sha.slice(-8)}` : (tr.checkedViaFallback ? t('已检测到新版，直连受限请走夸克网盘', 'Update found; use Quark Drive') : t('支持 SHA-256 校验与自动重启', 'SHA-256 verified auto-restart'));
+      $('updTrainerSha').textContent = sha.length >= 24 ? `SHA-256: ${sha.slice(0, 14)}…${sha.slice(-8)}` : (tr.checkedViaFallback ? t('已检测到新版，请打开 GitHub 下载', 'Update found; open GitHub') : t('支持 SHA-256 校验与自动重启', 'SHA-256 verified auto-restart'));
     }
 
     // ZH Patch section
@@ -4108,7 +4111,7 @@ function renderUpdatesAndLan() {
       const live = state.snapshot || {};
       const realm = canEditRealm(live);
       const flags = [
-        [t('F7 免费升级', 'F7 Free Upgrades'), live.freeUpgradesAvailable],
+        [t('免费升级', 'Free Upgrades'), live.freeUpgradesAvailable],
         [t('芬利/商人补货', 'Finley Restock'), live.vendorsCanRestock || live.finley?.canRestock],
         [t('芬利换位', 'Finley Relocate'), live.finley?.canRelocate],
         [t('传送至芬利', 'Finley Warp'), live.finley?.canTeleportTo],
@@ -4154,11 +4157,11 @@ function buildCommandList() {
 
   // Tabs
   const gTabs = t('页面导航', 'Navigation');
-  add(gTabs, t('核心与职业', 'Core & Combat'), 'Ctrl+1', 'TAB 1', 'core stats combat class 职业 遥测', () => switchTab('core'));
-  add(gTabs, t('世界与导航', 'World & Nav'), 'Ctrl+2', 'TAB 2', 'finley map world weather time radar shortcut 芬利 地图 天气 时间 雷达 捷径', () => switchTab('finley'));
-  add(gTabs, t('物品与锻造', 'Inventory & Forge'), 'Ctrl+3', 'TAB 3', 'items bag affix forge preset 物品 词条 锻造 预设', () => switchTab('items'));
+  add(gTabs, t('核心与职业', 'Core & Combat'), '', 'TAB 1', 'core stats combat class 职业 遥测', () => switchTab('core'));
+  add(gTabs, t('世界与导航', 'World & Nav'), '', 'TAB 2', 'finley map world weather time radar shortcut 芬利 地图 天气 时间 雷达 捷径', () => switchTab('finley'));
+  add(gTabs, t('物品与锻造', 'Inventory & Forge'), '', 'TAB 3', 'items bag affix forge preset 物品 词条 锻造 预设', () => switchTab('items'));
   add(gTabs, t('附近捷径雷达', 'Shortcuts Radar'), 'NAV', 'RADAR', 'shortcuts radar compass 捷径 雷达', () => { switchTab('finley'); setWorldMode('shortcuts'); });
-  add(gTabs, t('升级与伴侣', 'Updates & Companion'), 'Ctrl+4', 'TAB 4', 'updates lan pin zh 升级 连接 汉化', () => switchTab('updates'));
+  add(gTabs, t('升级与伴侣', 'Updates & Companion'), '', 'TAB 4', 'updates lan pin zh 升级 连接 汉化', () => switchTab('updates'));
 
   // Quick Actions
   const realm = canEditRealm(state.snapshot);
@@ -4197,17 +4200,17 @@ function buildCommandList() {
     btn.click();
   };
   const coreToggles = [
-    ['lockHp', 'F1', t('实时锁血', 'Lock HP')],
-    ['lockStamina', 'F2', t('实时锁体力', 'Lock Stamina')],
-    ['infiniteFocus', 'F3', t('无限专注', 'Infinite Focus')],
-    ['invincible', 'F4', t('无敌防死', 'Invincible')],
-    ['invisible', 'F5', t('隐身模式', 'Invisibility')],
-    ['infiniteDurability', 'F6', t('无限耐久', 'Inf Durability')],
-    ['freeUpgrades', 'F7', t('免费升级、附魔与建造', 'Free upgrades, enchanting and construction')],
+    ['lockHp', t('实时锁血', 'Lock HP')],
+    ['lockStamina', t('实时锁体力', 'Lock Stamina')],
+    ['infiniteFocus', t('无限专注', 'Infinite Focus')],
+    ['invincible', t('无敌防死', 'Invincible')],
+    ['invisible', t('隐身模式', 'Invisibility')],
+    ['infiniteDurability', t('无限耐久', 'Inf Durability')],
+    ['freeUpgrades', t('免费升级、附魔与建造', 'Free upgrades, enchanting and construction')],
   ];
-  for (const [k, hk, lbl] of coreToggles) {
+  for (const [k, lbl] of coreToggles) {
     const on = Boolean(state.snapshot?.toggles?.[k]);
-    add(gTg, `${lbl} (${on ? 'ON' : 'OFF'})`, hk, hk, `${k} ${lbl} ${hk}`, () => clickToggle(`[data-toggle="${k}"]`));
+    add(gTg, `${lbl} (${on ? 'ON' : 'OFF'})`, '', '', `${k} ${lbl}`, () => clickToggle(`[data-toggle="${k}"]`));
   }
   if (realm) for (const def of QOL_TOGGLE_DEFS) {
     const on = Boolean(state.snapshot?.qol?.[def.key]);
@@ -4372,7 +4375,7 @@ function bindEvents() {
   $('btnSfxUpdates')?.addEventListener('click', toggleSfx);
   window.addEventListener('nrfw-sfx-change', syncSfxButton);
 
-  // Command palette button + global Ctrl+K / Ctrl+1..5
+  // Command palette button + Esc to close
   $('btnCmdPalette')?.addEventListener('click', openCmdPalette);
   $('btnCmdClear')?.addEventListener('click', () => $('cmdPalette').close());
   $('cmdInput')?.addEventListener('input', (e) => { state.cmdActiveIdx = 0; renderCmdResults(e.target.value); });
@@ -4382,13 +4385,7 @@ function bindEvents() {
     else if (e.key === 'Enter') { e.preventDefault(); executeCmdAt(state.cmdActiveIdx); }
   });
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      openCmdPalette();
-    } else if ((e.ctrlKey || e.metaKey) && e.key >= '1' && e.key <= '4' && !e.shiftKey && !e.altKey) {
-      e.preventDefault();
-      switchTab(TAB_KEYS[Number(e.key) - 1]);
-    } else if (e.key === 'Escape' && $('cmdPalette')?.open) {
+    if (e.key === 'Escape' && $('cmdPalette')?.open) {
       e.preventDefault();
       e.stopPropagation();
       $('cmdPalette').close();

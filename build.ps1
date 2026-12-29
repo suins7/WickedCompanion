@@ -172,7 +172,7 @@ function Invoke-TrainerFixture([string]$FixtureName) {
     $TestSources = @(
         (Join-Path $RootDir "tests\$FixtureName.cpp"),
         (Join-Path $SrcDir "toggle_update.S"),
-        (Join-Path $SrcDir "shortcut_check.S"),
+        (Join-Path $SrcDir "shortcut_check.S"), (Join-Path $SrcDir "combat_assist.S"),
         (Join-Path $SrcDir "il2cpp_resolver.cpp"),
         (Join-Path $SrcDir "item_catalog.cpp"),
         (Join-Path $SrcDir "shortcut_catalog.cpp")
@@ -193,7 +193,9 @@ function Invoke-TrainerFixture([string]$FixtureName) {
         & $ZigExe rc "/I$SrcDir" "/fo" $UiRes (Join-Path $SrcDir "app.rc")
         if ($LASTEXITCODE -ne 0) { throw "$FixtureName resource compilation failed ($LASTEXITCODE)" }
         $TestSources += @($UiRes, (Join-Path $SrcDir "remote_server.cpp"), (Join-Path $SrcDir "asset_loader.cpp"),
-                          "-lgdi32", "-lcomctl32", "-ldwmapi", "-luxtheme", "-lmsimg32", "-lwindowscodecs")
+                          "-lgdi32", "-lcomctl32", "-ldwmapi", "-luxtheme", "-lmsimg32", "-lwindowscodecs",
+                          "-lgdiplus", "-lcabinet")
+        $TestSources += @(Get-ChildItem (Join-Path $SrcDir "wickedmap\*.cpp") | ForEach-Object { $_.FullName })
     }
     if ($isUiFixture -or $FixtureName -eq "shortcuts") {
         $TestSources += @((Join-Path $SrcDir "updater.cpp"), (Join-Path $SrcDir "asset_manifest.cpp"),
@@ -214,7 +216,7 @@ if ($TestUpgradeCosts -or $TestToggles -or $TestShortcuts -or $TestClassGrid -or
             (Join-Path $RootDir "tests\coop_sync_proto.cpp"),
             (Join-Path $SrcDir "coop_sync_proto.S"),
             (Join-Path $SrcDir "toggle_update.S"),
-            (Join-Path $SrcDir "shortcut_check.S"),
+            (Join-Path $SrcDir "shortcut_check.S"), (Join-Path $SrcDir "combat_assist.S"),
             (Join-Path $SrcDir "il2cpp_resolver.cpp"),
             (Join-Path $SrcDir "item_catalog.cpp"),
             (Join-Path $SrcDir "shortcut_catalog.cpp"),
@@ -314,6 +316,7 @@ foreach ($optional in @(
     "memory_engine.cpp",
     "toggle_update.S",
     "shortcut_check.S",
+    "combat_assist.S",
     "updater.cpp",
     "item_catalog.cpp",
     "shortcut_catalog.cpp",
@@ -322,12 +325,17 @@ foreach ($optional in @(
     "asset_manifest.cpp",
     "asset_loader.cpp",
     "remote_server.cpp",
+    "wickedmap\wm_data.cpp",
+    "wickedmap\wm_path.cpp",
+    "wickedmap\wm_quest.cpp",
+    "wickedmap\wm_link.cpp",
+    "wickedmap\wm_ui.cpp",
     "ui_main.cpp"
 )) {
     $full = Join-Path $SrcDir $optional
     if (Test-Path $full) {
         $Sources += $full
-    } elseif ($optional -in @("memory_engine.cpp", "toggle_update.S", "shortcut_check.S", "ui_main.cpp")) {
+    } elseif ($optional -in @("memory_engine.cpp", "toggle_update.S", "shortcut_check.S", "combat_assist.S", "ui_main.cpp")) {
         throw "Missing required source file: $full"
     }
 }
@@ -371,6 +379,8 @@ $CompileArgs = @(
     "-lwinhttp",
     "-lbcrypt",
     "-lwindowscodecs",
+    "-lgdiplus",
+    "-lcabinet",
     "-lws2_32",
     "-liphlpapi"
 )

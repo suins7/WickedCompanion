@@ -27,6 +27,8 @@ export const UPDATES_COPYRIGHT_ZH =
 export const UPDATES_COPYRIGHT_EN =
   '© 2026 MoonKnight (Venompool888) · Free NC sharing/forks allowed w/ attribution; No monetization or resale';
 
+// 非官方不息伴侣自己的发布页；下面两个是原作者的官方地址
+export const EDITION_URL = 'https://github.com/suins7/WickedCompanion/releases/latest';
 export const GITHUB_URL = 'https://github.com/Venompool888/nrfw-openbeta-trainer';
 export const QUARK_TRAINER_URL = 'https://pan.quark.cn/s/f2975fac53da';
 export const QUARK_ZH_URL = 'https://pan.quark.cn/s/41f4b68413eb';

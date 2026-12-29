@@ -1452,6 +1452,156 @@ void SimBridgeBoundsAndHelpers() {
     std::puts("PASS: SimBridge bounds, PackedStatValue math, Cerim Core filter, and gather loot rules");
 }
 
+// 近战必定弹反：用真实游戏函数的机器码（调用换成测试函数）真的执行一遍。
+struct GuardMock { bool main = true, melee = false; int state = 0, teams = 0; uint32_t proxy = 2; uint64_t* special = nullptr; };
+GuardMock guardMock;
+void ParryGuardLifecycle() {
+    Fixture game;
+    TrainerEngine::Impl engine;
+    HANDLE self = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_INFORMATION |
+        PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, FALSE, GetCurrentProcessId());
+    CHECK(self != nullptr);
+    engine.proc.moonknightVenompoolProcessHandle_ = self;
+    auto* image = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    CHECK(image);
+    const ModuleInfo module{uintptr_t(image), 4096, {}};
+    static const uint8_t bodyBytes[] = {
+        0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x41,0x83,0x79,0x58,0x00,0x49,0x8b,0xd8,0x48,0x8b,0xfa,0x48,0x8b,0xf1,0x75,0x45,
+        0x33,0xd2,0x48,0x8b,0xcb,0xe8,0,0,0,0,0x84,0xc0,0x74,0x37,0x45,0x33,0xc0,0x48,0x8b,0xcb,0x41,0x8d,0x50,0x10,0xe8,0,0,0,0,0x84,0xc0,0x75,0x24,
+        0x48,0x8b,0x93,0xe8,0,0,0,0x45,0x33,0xc9,0x49,0xb8,0,0,0,0,2,0,0,0,0x48,0x8b,0xcf,0xe8,0,0,0,0,0x84,0xc0,0x0f,0x85,0,0,0,0,0x32,0xc0,
+        0x48,0x8b,0x5c,0x24,0x30,0x48,0x8b,0x74,0x24,0x38,0x48,0x83,0xc4,0x20,0x5f,0xc3};
+    static const uint8_t coldBytes[] = {
+        0x33,0xd2,0x48,0x8b,0xce,0xe8,0,0,0,0,0x84,0xc0,0x0f,0x84,0,0,0,0,0x4c,0x8b,0x8b,0xe8,0,0,0,0x4c,0x8b,0xc7,0x48,0x8b,0xd6,0xe8,0,0,0,0,0x3c,0x02,0x0f,0x85,0,0,0,0,
+        0x33,0xd2,0x48,0x8b,0xcb,0xe8,0,0,0,0,0x4c,0x8b,0x83,0xe8,0,0,0,0x45,0x33,0xc9,0x48,0x8b,0xd0,0x48,0x8b,0xcf,0xe8,0,0,0,0,0x85,0xc0,0x0f,0x94,0xc0,0xe9,0,0,0,0};
+    auto* body = image + 0x100;
+    auto* cold = image + 0x400;
+    std::memcpy(body, bodyBytes, sizeof(bodyBytes));
+    std::memcpy(cold, coldBytes, sizeof(coldBytes));
+    auto link = [](uint8_t* disp, const uint8_t* to) { const int32_t rel = static_cast<int32_t>(to - (disp + 4)); std::memcpy(disp, &rel, 4); };
+    uint8_t* thunk = image + 0x800;
+    auto call = [&](uint8_t* disp, auto* fn) { // jmp [rip+0]; address
+        const uint8_t jmp[] = {0xFF, 0x25, 0, 0, 0, 0};
+        const uintptr_t to = uintptr_t(fn);
+        std::memcpy(thunk, jmp, 6); std::memcpy(thunk + 6, &to, 8); link(disp, thunk); thunk += 16;
+    };
+    call(body + 37, +[](void*, void*) -> uint8_t { return guardMock.main; });
+    call(body + 56, +[](void*, uint32_t mask) -> uint8_t { return (guardMock.proxy & mask) != 0; });
+    call(body + 88, +[](void*, uint64_t, uint64_t flags) -> uint8_t { return (*guardMock.special & flags) != 0; });
+    call(cold + 6, +[](void*, void*) -> uint8_t { return guardMock.melee; });
+    call(cold + 32, +[](void*, void*, void*, uint64_t) -> uint8_t { return static_cast<uint8_t>(guardMock.state); });
+    call(cold + 50, +[](void*, void*) -> uint64_t { return 0x1234; });
+    call(cold + 71, +[](void*, uint64_t, uint64_t) -> int32_t { return guardMock.teams; });
+    link(body + 96, cold); link(cold + 14, body + 100); link(cold + 40, body + 100); link(cold + 81, body + 102);
+    auto resolve = [&] {
+        return parry_guard::Match(engine.proc, module, uintptr_t(body), uintptr_t(&WriteProcessMemory), uintptr_t(&FlushInstructionCache));
+    };
+    for (auto* byte : {body + 19, body + 54, body + 78, body + 95, body + 96, cold + 14, cold + 37, cold + 45, cold + 77, cold + 81}) {
+        *byte ^= 1; CHECK(!resolve().address); *byte ^= 1;
+    }
+    const auto site = resolve();
+    CHECK(site.address == uintptr_t(body + 51));
+    DWORD old = 0;
+    CHECK(VirtualProtect(image, 4096, PAGE_EXECUTE_READ, &old));
+    engine.simTargets.parrySite = site;
+    auto world = Setup(engine, self, &game);
+    auto& mb = *reinterpret_cast<SimBridgeMailbox*>(uintptr_t(game.slot) + kSimBridgePageSz);
+    auto& g = mb.parryGuard;
+    auto special = [&](Frame& f) -> uint64_t& { return *reinterpret_cast<uint64_t*>(f.blocks[4].bytes + kOffSpecialStateFlags); };
+    uint64_t damage[45]{}, enemy = 0;
+    auto parried = [&](uint64_t& state, int type = 0) {
+        int32_t response[24]{}; response[0x58 / 4] = type; guardMock.special = &state;
+        return reinterpret_cast<uint8_t (*)(void*, void*, void*, void*)>(body)(nullptr, nullptr, damage, response) != 0;
+    };
+    auto expectGame = [&](uint64_t& hero) { // 原来的规则：有状态、正在挥砍、来自敌人
+        const uint64_t keep = hero;
+        for (bool state : {false, true}) for (bool melee : {false, true}) for (int s : {0, 2}) for (int team : {0, 1}) for (uint32_t proxy : {2u, 10u, 18u}) {
+            hero = state ? kSpecialStateWeaponParry : 0; guardMock = {true, melee, s, team, proxy, nullptr};
+            CHECK(parried(hero) == (state && melee && s == 2 && team == 0 && !(proxy & 16)));
+        }
+        hero = keep; guardMock = {};
+    };
+    expectGame(special(game.verified));
+
+    CHECK(engine.PublishParryGuard(world, true));
+    game.tick();
+    CHECK(g.instagibOwned && !g.instagibFailed && !mb.qolToggles.instagibOwned);
+    CHECK(!std::memcmp(body + 51, site.enabled.data(), site.enabled.size()));
+    for (auto* f : {&game.verified, &game.predicted}) {
+        CHECK(special(*f) & kSpecialStateWeaponParry);
+        guardMock = {}; CHECK(parried(special(*f)));                       // 站着、走路也弹反
+        guardMock.melee = true; guardMock.state = 2; CHECK(parried(special(*f)));
+        guardMock = {}; guardMock.proxy = 10; CHECK(!parried(special(*f))); // 投射物留给闪避
+        guardMock.proxy = 18; CHECK(!parried(special(*f)));
+        guardMock = {}; guardMock.teams = 1; CHECK(!parried(special(*f)));  // 自己人
+        guardMock = {}; guardMock.main = false; CHECK(!parried(special(*f))); // 中毒、摔落等没有攻击者的伤害
+        guardMock = {}; CHECK(!parried(special(*f), 3));                    // 已经处理过
+        CHECK(!parried(enemy));                                            // 敌人没有这个状态，不受影响
+    }
+    game.tick();
+    CHECK(engine.PublishParryGuard(world, true) && g.instagibOwned);
+    // 关掉：代码和状态一起还原，其他保护开关不动
+    const uint64_t others = special(game.verified) & ~kSpecialStateWeaponParry;
+    CHECK(others & kSpecialStateInvincible);
+    CHECK(!engine.PublishParryGuard(world, false));
+    game.tick();
+    CHECK(!g.requested && !g.instagibOwned && !g.owned[0] && !g.owned[1]);
+    CHECK(!std::memcmp(body, bodyBytes, 37) && !std::memcmp(body + 51, site.original.data(), site.original.size()));
+    CHECK(special(game.verified) == others && special(game.predicted) == others);
+    expectGame(special(game.verified));
+
+    // 装备本来就给了这个状态：关掉后仍然保留
+    special(game.verified) |= kSpecialStateWeaponParry; special(game.predicted) |= kSpecialStateWeaponParry;
+    CHECK(engine.PublishParryGuard(world, true)); game.tick(); CHECK(g.instagibOwned);
+    engine.PublishParryGuard(world, false); game.tick();
+    CHECK(!g.instagibOwned && (special(game.verified) & kSpecialStateWeaponParry) && (special(game.predicted) & kSpecialStateWeaponParry));
+    special(game.verified) = special(game.predicted) = others;
+
+    // 和秒杀的代码位置互不影响；别人改过代码时不覆盖，退回普通弹反
+    CHECK(engine.proc.Write<uint8_t>(uintptr_t(body + 53), 0x51));
+    engine.PublishParryGuard(world, true); game.tick();
+    CHECK(g.instagibFailed && !g.instagibOwned && body[53] == 0x51);
+    CHECK(!engine.PublishParryGuard(world, true) && engine.parryGuardWarned);
+    game.tick(); CHECK(!g.requested && body[53] == 0x51);
+    CHECK(engine.proc.Write<uint8_t>(uintptr_t(body + 53), 0x50));
+    engine.parryGuardWarned = false;
+
+    // 修改器突然消失：游戏下一帧自己还原，新开的修改器要等还原完才接手
+    CHECK(engine.PublishParryGuard(world, true)); game.tick(); CHECK(g.instagibOwned);
+    CHECK(engine.ReleaseToggleRequest()); game.tick();
+    CHECK(DestroyWindow(HWND(engine.ownerWindow))); engine.ownerWindow = 0;
+    TrainerEngine::Impl next;
+    next.proc.moonknightVenompoolProcessHandle_ = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_INFORMATION |
+        PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, FALSE, GetCurrentProcessId());
+    next.proc.pid_ = GetCurrentProcessId();
+    next.simTargets = engine.simTargets;
+    CHECK(!RecoverFixture(next));
+    game.tick();
+    CHECK(!g.requested && !g.instagibOwned && !g.owned[0] && !g.owned[1]);
+    CHECK(!std::memcmp(body + 51, site.original.data(), site.original.size()));
+    CHECK(!(special(game.verified) & kSpecialStateWeaponParry) && !(special(game.predicted) & kSpecialStateWeaponParry));
+    CHECK(RecoverFixture(next));
+    next.UninstallSimBridge();
+    CHECK(game.slot == &OriginalUpdate);
+    CHECK(VirtualFree(image, 0, MEM_RELEASE));
+
+    // 弹反动作的有效时间和角度：全程有效，关掉后一字不差地还原；滑块照旧
+    int64_t section[2]{6554, 14221}, plugin[2]{2753, 10355}, angle = 120 * 65536, afterHit = 22938, afterParry = 11469;
+    TrainerEngine::Impl w; w.proc.moonknightVenompoolProcessHandle_ = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_INFORMATION |
+        PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, FALSE, GetCurrentProcessId());
+    w.proc.pid_ = GetCurrentProcessId();
+    for (auto* s : {section, plugin}) w.parryTargets.push_back({uintptr_t(&s[0]), uintptr_t(&s[1]), s[0], s[1], s[0]});
+    w.parryValues = {{uintptr_t(&angle), angle, w.kParryFullAngle}, {uintptr_t(&afterHit), afterHit, w.kParryHitCooldown}, {uintptr_t(&afterParry), afterParry, 0}}; w.parryTargetsResolved = true;
+    const ActiveWorldContext none{};
+    auto at = [&](int64_t a, int64_t b, int64_t c, int64_t d, int64_t e) { CHECK(section[0] == a && section[1] == b && plugin[0] == c && plugin[1] == d && angle == e && afterHit == (a ? 22938 : 3277) && afterParry == (a ? 11469 : 0)); };
+    w.ApplyParryWindowMultiplier(none, true); at(6554, 14221, 2753, 10355, 120 * 65536);
+    w.parryGuardOn = true; w.ApplyParryWindowMultiplier(none, true); at(0, 4 * 65536, 0, 4 * 65536, 360 * 65536);
+    w.qolParryWindowMult = 2.0f; w.ApplyParryWindowMultiplier(none, true); at(0, 4 * 65536, 0, 4 * 65536, 360 * 65536);
+    w.parryGuardOn = false; w.ApplyParryWindowMultiplier(none, true); at(6554, 6554 + 2 * 7667, 2753, 2753 + 2 * 7602, 120 * 65536);
+    w.qolParryWindowMult = 1.0f; w.ApplyParryWindowMultiplier(none, true); at(6554, 14221, 2753, 10355, 120 * 65536);
+    w.parryGuardOn = true; w.ApplyParryWindowMultiplier(none, true); w.RestoreParryWindowTargets(); at(6554, 14221, 2753, 10355, 120 * 65536);
+    std::puts("PASS: melee parry guard parries standing or attacking, leaves projectiles / allies / enemies alone, and restores on off / conflict / owner exit");
+}
+
 void InstagibLifecycle() {
     Fixture game;
     TrainerEngine::Impl engine;
@@ -3197,7 +3347,7 @@ int main(int argc, char** argv) {
         CASE(RollbackDuringRelease), CASE(PartialCopy), CASE(SustainedUpdates), CASE(WorkerExit),
         CASE(SceneTransitionExit), CASE(WeightlessLifecycle),
         CASE(SoloNoPredictedUpdateDeadlock), CASE(RebuildSameVersionBridgeReplacement),
-        CASE(InstagibLifecycle), CASE(SimBridgeBoundsAndHelpers), CASE(MultipliersLifecycle),
+        CASE(InstagibLifecycle), CASE(ParryGuardLifecycle), CASE(SimBridgeBoundsAndHelpers), CASE(MultipliersLifecycle),
         CASE(CerimCoreFilterAndCleanseDispatch), CASE(InvokeSimBridgeCoreAndCleanse),
         CASE(MultipliersOnlyOwnerAndDrain), CASE(GatherLootFailClosedAndDedup),
         CASE(GatherLootPartialResolveAndRollingDrift), CASE(StaticPickupScalingAndThreeLayerGuard),

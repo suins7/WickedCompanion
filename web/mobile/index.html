@@ -20,7 +20,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>NRFW Open Beta Trainer v0.4.0-dev — Mobile Companion</title>
+  <title>不息伴侣 Wicked Companion · NRFW Open Beta Trainer v0.4.0-dev — Mobile Companion</title>
   <link rel="manifest" href="../manifest.json">
   <link rel="icon" type="image/png" href="../icons/icon-192.png">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
@@ -150,55 +150,55 @@
         <article class="m3-card" id="core-basic">
           <div class="card-head">
             <h2 class="card-title" id="title-toggles">基础开关</h2>
-            <span class="card-hint" id="hint-toggles">F1–F7</span>
+            <span class="card-hint" id="hint-toggles"></span>
           </div>
           <div class="toggle-grid" id="toggle-grid">
             <label class="m3-toggle-tile" data-toggle="lockHp">
               <span class="toggle-meta">
                 <span class="toggle-label" id="lbl-tgl-hp">锁血</span>
-                <span class="toggle-key">F1</span>
+                <span class="toggle-key"></span>
               </span>
               <input class="m3-switch" type="checkbox" switch role="switch" id="tgl-lockHp">
             </label>
             <label class="m3-toggle-tile" data-toggle="lockStamina">
               <span class="toggle-meta">
                 <span class="toggle-label" id="lbl-tgl-stam">无限耐力</span>
-                <span class="toggle-key">F2</span>
+                <span class="toggle-key"></span>
               </span>
               <input class="m3-switch" type="checkbox" switch role="switch" id="tgl-lockStamina">
             </label>
             <label class="m3-toggle-tile" data-toggle="infiniteFocus">
               <span class="toggle-meta">
                 <span class="toggle-label" id="lbl-tgl-focus">无限专注</span>
-                <span class="toggle-key">F3</span>
+                <span class="toggle-key"></span>
               </span>
               <input class="m3-switch" type="checkbox" switch role="switch" id="tgl-infiniteFocus">
             </label>
             <label class="m3-toggle-tile" data-toggle="invincible">
               <span class="toggle-meta">
                 <span class="toggle-label" id="lbl-tgl-invinc">无敌</span>
-                <span class="toggle-key">F4</span>
+                <span class="toggle-key"></span>
               </span>
               <input class="m3-switch" type="checkbox" switch role="switch" id="tgl-invincible">
             </label>
             <label class="m3-toggle-tile" data-toggle="invisible">
               <span class="toggle-meta">
                 <span class="toggle-label" id="lbl-tgl-invis">隐身</span>
-                <span class="toggle-key">F5</span>
+                <span class="toggle-key"></span>
               </span>
               <input class="m3-switch" type="checkbox" switch role="switch" id="tgl-invisible">
             </label>
             <label class="m3-toggle-tile" data-toggle="infiniteDurability">
               <span class="toggle-meta">
                 <span class="toggle-label" id="lbl-tgl-dura">无限耐久</span>
-                <span class="toggle-key">F6</span>
+                <span class="toggle-key"></span>
               </span>
               <input class="m3-switch" type="checkbox" switch role="switch" id="tgl-infiniteDurability">
             </label>
             <label class="m3-toggle-tile" data-toggle="freeUpgrades">
               <span class="toggle-meta">
                 <span class="toggle-label" id="lbl-tgl-free-upgrades">装备升级、附魔与达诺斯建造免费</span>
-                <span class="toggle-key" id="hint-tgl-free-upgrades">F7 · 免材料和金钱 · 仅限离线单人</span>
+                <span class="toggle-key" id="hint-tgl-free-upgrades">免材料和金钱 · 仅限离线单人</span>
               </span>
               <input class="m3-switch" type="checkbox" switch role="switch" id="tgl-freeUpgrades" disabled>
             </label>
@@ -207,7 +207,7 @@
 
         <article class="m3-card" id="core-extra" hidden>
           <div class="card-head">
-            <h2 class="card-title" id="title-qol">小键盘 1–7</h2>
+            <h2 class="card-title" id="title-qol">扩展功能</h2>
             <span class="card-hint" id="hint-qol">离线单人 · 自动还原</span>
           </div>
           <div class="toggle-grid" id="qol-toggle-grid">
@@ -232,13 +232,6 @@
               </span>
               <input class="m3-switch" type="checkbox" switch role="switch" id="qol-forceTornDrops" disabled>
             </label>
-            <label class="m3-toggle-tile" data-qol="losslessFishing">
-              <span class="toggle-meta">
-                <span class="toggle-label" id="lbl-qol-fish-lossless">无损钓鱼</span>
-                <span class="toggle-key" id="hint-qol-fish-lossless">永不断线</span>
-              </span>
-              <input class="m3-switch" type="checkbox" switch role="switch" id="qol-losslessFishing" disabled>
-            </label>
             <label class="m3-toggle-tile" data-qol="rareOnlyFishing">
               <span class="toggle-meta">
                 <span class="toggle-label" id="lbl-qol-fish-rare">必出稀有鱼</span>
@@ -259,6 +252,27 @@
                 <span class="toggle-key" id="hint-qol-weightless">负重归零 · 轻盈翻滚</span>
               </span>
               <input class="m3-switch" type="checkbox" switch role="switch" id="qol-weightless" disabled>
+            </label>
+            <label class="m3-toggle-tile" data-qol="perfectGather">
+              <span class="toggle-meta">
+                <span class="toggle-label" id="lbl-qol-perfect-gather">采集钓鱼必完美</span>
+                <span class="toggle-key" id="hint-qol-perfect-gather">跳过小游戏</span>
+              </span>
+              <input class="m3-switch" type="checkbox" switch role="switch" id="qol-perfectGather" disabled>
+            </label>
+            <label class="m3-toggle-tile" data-qol="autoParry">
+              <span class="toggle-meta">
+                <span class="toggle-label" id="lbl-qol-auto-parry">近战自动弹反</span>
+                <span class="toggle-key" id="hint-qol-auto-parry">近战必定弹反</span>
+              </span>
+              <input class="m3-switch" type="checkbox" switch role="switch" id="qol-autoParry" disabled>
+            </label>
+            <label class="m3-toggle-tile" data-qol="autoDodge">
+              <span class="toggle-meta">
+                <span class="toggle-label" id="lbl-qol-auto-dodge">远程自动闪避</span>
+                <span class="toggle-key" id="hint-qol-auto-dodge">只躲远程</span>
+              </span>
+              <input class="m3-switch" type="checkbox" switch role="switch" id="qol-autoDodge" disabled>
             </label>
           </div>
           <!-- Deferred QoL compact status row (only interactive when engine marks available) -->
@@ -1302,7 +1316,7 @@
           <button type="button" class="m3-btn-outlined access-mode-btn" id="btn-mode-default" data-access-mode="default" aria-pressed="true">默认</button>
           <button type="button" class="m3-btn-outlined access-mode-btn access-mode-risk" id="btn-mode-risk" data-access-mode="risk" aria-pressed="false">风险</button>
         </div>
-        <p class="sheet-desc access-mode-hint" id="access-mode-hint">默认按会话判断权限。风险模式下，37072 和 37081 的 F7 仍限本地单人，风险自负。</p>
+        <p class="sheet-desc access-mode-hint" id="access-mode-hint">默认按会话判断权限。风险模式下，37072 和 37081 的免费升级仍限本地单人，风险自负。</p>
       </div>
       <div class="action-stack">
         <button type="button" class="m3-btn-tonal-gold full-w" id="btn-sheet-conn-save">保存并重新连接</button>
@@ -1416,7 +1430,7 @@
       <h1 class="sheet-title risk-title" id="dialog-risk-title">启用风险模式？</h1>
     </header>
     <div class="sheet-body">
-      <p class="sheet-desc" id="dialog-risk-desc">风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，F7 仍限本地单人王国。启用后可能导致联机不同步、回滚、掉线、崩溃或存档异常，风险由玩家自行承担。重启修改器后恢复默认。</p>
+      <p class="sheet-desc" id="dialog-risk-desc">风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，免费升级仍限本地单人王国。启用后可能导致联机不同步、回滚、掉线、崩溃或存档异常，风险由玩家自行承担。重启修改器后恢复默认。</p>
       <form method="dialog" class="action-stack">
         <div class="insp-btn-row">
           <button type="submit" value="cancel" class="m3-btn-outlined grow" id="btn-risk-cancel" autofocus>取消</button>

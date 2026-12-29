@@ -584,7 +584,7 @@ export class TrainerApiClient {
       if (!err.authRequired && !err.versionMismatch) {
         this._emit('error', err);
         const messages = {
-          free_upgrades_unavailable: t('F7 暂不可用，请进入受支持的离线单人王国', 'F7 unavailable. Enter a supported offline realm.'),
+          free_upgrades_unavailable: t('免费升级暂不可用，请进入受支持的离线单人王国', 'Free upgrades unavailable. Enter a supported offline realm.'),
           qol_toggle_unavailable: t('该功能当前不可用，请进入离线单人王国', 'Unavailable in current realm state'),
           cleanse_unavailable: t('一键消除灾地当前不可用，请进入单人王国并等待引擎就绪', 'Cleanse Pestilence unavailable in current realm state'),
           request_rejected: t('请求被引擎拒绝，请检查当前角色与王国状态', 'Request rejected. Check the current character and realm.'),

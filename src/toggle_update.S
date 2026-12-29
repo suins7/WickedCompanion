@@ -379,18 +379,27 @@ NrfwToggleUpdateEnd:
 // Both share identical 0x00..0x37 header layout so .LqInitFrame/.LqResolveComp/.LqMarkDirty are reused.
 .globl NrfwQolToggleUpdate
 .globl NrfwQolToggleUpdateEnd
+.globl NrfwParryGuardUpdate
 .globl NrfwWeightlessUpdate
 .globl NrfwWeightlessUpdateEnd
 .globl NrfwMultiplierUpdate
 .globl NrfwMultiplierUpdateEnd
 NrfwQolToggleUpdate:
+    lea rax, [rip + .LinstagibSite]
+    jmp .LqEntry
+// Same code and state layout for the melee parry guard, with its own code window.
+NrfwParryGuardUpdate:
+    lea rax, [rip + .LinstagibSite + 90]
+.LqEntry:
     push rbx
     push rsi
     push rdi
     push r12
     push r13
     push r14
-    sub rsp, 40                         // keep 16-byte stack alignment
+    push r15
+    sub rsp, 48                         // keep 16-byte stack alignment
+    mov r15, rax                        // {u8 length, u8 writeOffset, u8 writeSize, pad[5]}, Site
     mov rbx, rcx
     mov rsi, rdx
     call .LqInitFrame
@@ -448,11 +457,12 @@ NrfwQolToggleUpdate:
     test byte ptr [rbx], 0x10
     jz .LqReleaseIfIdle
     cmp byte ptr [rbx + 7], 0
-    jne .Lqreturn
-    lea r12, [rip + .LinstagibSite]
+    jne .LqDone
+    lea r12, [r15 + 8]
     cmp qword ptr [r12], 0
     je .LqConflict
-    lea r13, [r12 + 53]                // desired: store HP in AmountTaken
+    movzx eax, byte ptr [r15]
+    lea r13, [r12 + rax + 24]          // desired: enabled window
     lea r14, [r12 + 24]                // require exact vanilla window first
     cmp byte ptr [rbx + 6], 0
     jne .LqVerify                      // already ours, never reapply over another editor
@@ -460,32 +470,34 @@ NrfwQolToggleUpdate:
 
 .LqReleaseIfIdle:
     test byte ptr [rbx], 0x10
-    jnz .Lqreturn
+    jnz .LqDone
     mov byte ptr [rbx + 7], 0
     cmp byte ptr [rbx + 6], 0
-    je .Lqreturn
-    lea r12, [rip + .LinstagibSite]
+    je .LqDone
+    lea r12, [r15 + 8]
     cmp qword ptr [r12], 0
     je .LqConflict
     lea r13, [r12 + 24]                // desired: restore original window
-    lea r14, [r12 + 53]
+    movzx eax, byte ptr [r15]
+    lea r14, [r12 + rax + 24]
     mov rdi, [r12]
     mov rsi, r13
-    mov ecx, 29
+    movzx ecx, byte ptr [r15]
     repe cmpsb
     je .LqFlush                        // retry a failed flush without rewriting
 .LqChange:
     mov rdi, [r12]
     mov rsi, r14
-    mov ecx, 29
+    movzx ecx, byte ptr [r15]
     repe cmpsb
     jne .LqConflict
     mov byte ptr [rbx + 6], 1          // retain ownership until a verified restore
     mov rcx, -1
     mov rdx, [r12]
-    add rdx, 23                        // displacement only, never the opcode
-    lea r8, [r13 + 23]
-    mov r9d, 1
+    movzx eax, byte ptr [r15 + 1]
+    add rdx, rax                        // only the span that differs
+    lea r8, [r13 + rax]
+    movzx r9d, byte ptr [r15 + 2]
     mov qword ptr [rsp + 32], 0
     call qword ptr [r12 + 8]
     test eax, eax
@@ -493,23 +505,34 @@ NrfwQolToggleUpdate:
 .LqFlush:
     mov rcx, -1
     mov rdx, [r12]
-    mov r8d, 29
+    movzx r8d, byte ptr [r15]
     call qword ptr [r12 + 16]
     test eax, eax
     jz .LqConflict
 .LqVerify:
     mov rdi, [r12]
     mov rsi, r13
-    mov ecx, 29
+    movzx ecx, byte ptr [r15]
     repe cmpsb
     jne .LqConflict
-    lea rax, [r12 + 53]
+    lea rax, [r12 + 24]
     cmp r13, rax
-    sete byte ptr [rbx + 6]
-    jmp .Lqreturn
+    setne byte ptr [rbx + 6]
+    jmp .LqDone
 .LqConflict:
     mov byte ptr [rbx + 7], 1          // report to worker, retry owned restores
-.Lqreturn:
+.LqDone:
+    add rsp, 48
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rdi
+    pop rsi
+    pop rbx
+    ret
+
+.Lqreturn:                              // epilogue of the updaters below
     add rsp, 40
     pop r14
     pop r13
@@ -1010,5 +1033,5 @@ NrfwMultiplierUpdate:
     jmp .LqMarkDirty
 .Lmr_ret:
     ret
-.LinstagibSite:                         // immutable instagib::Site appended by BuildSimBridgeStub
+.LinstagibSite:                         // immutable {header, instagib::Site}, {header, parry_guard::Site} appended by BuildSimBridgeStub
 NrfwMultiplierUpdateEnd:

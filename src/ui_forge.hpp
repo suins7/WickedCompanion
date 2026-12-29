@@ -301,13 +301,6 @@ public:
         PositionInputs();
         Redraw();
     }
-    bool FocusSearch(bool leftSide) {
-        if (!hwnd) return false;
-        auto h = leftSide || page == Base ? search : query;
-        SetFocus(h);
-        SendMessageW(h, EM_SETSEL, 0, -1);
-        return true;
-    }
     void Sync(bool reopening = false) {
         if (!hwnd || rules.items.empty()) return;
         const auto* p = Selected();
@@ -399,7 +392,7 @@ private:
         const auto& g = draft.gear;
         place(search, nameBox, true, pickingTransformTarget
             ? T(L"搜索目标底材 (点选替换)", L"Find target item to replace")
-            : T(L"搜索装备 (Ctrl+F)", L"Find gear (Ctrl+F)"));
+            : T(L"搜索装备", L"Find gear"));
         place(query, queryBox, page != Base,
             page == Presets ? T(L"预设/模板名称", L"Design / template name")
             : (page == Gems && gemCustomEnchMode) ? T(L"搜索任意词条替换宝石效果", L"Search any affix for custom gem effect")
@@ -2014,7 +2007,6 @@ private:
         }
         Label(dc, {pad, height - S(25), last - S(90), height - S(3)},
               N(int(rows.size())) + T(L" 件装备", rows.size() == 1 ? L" item" : L" items"), Fonts().small, kTextSecondary);
-        Label(dc, {last - S(94), height - S(25), last, height - S(3)}, L"Ctrl+F · Ctrl+K", Fonts().small, kTextMutedLift, DT_RIGHT);
     }
 
     void PaintBase(HDC dc, const Profile& p) {

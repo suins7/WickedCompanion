@@ -17,12 +17,13 @@
 101 ICON "app.ico"
 201 RCDATA "nrfw_assets.pak"
 202 RCDATA "web_assets.pak"
+203 RCDATA "wickedmap/wickedmap.pak"
 
 1 VERSIONINFO
 FILEVERSION     0,4,7,0
 PRODUCTVERSION  0,4,7,0
 FILEFLAGSMASK   0x3fL
-FILEFLAGS       0x0L
+FILEFLAGS       0x20L
 FILEOS          0x40004L
 FILETYPE        0x1L
 FILESUBTYPE     0x0L
@@ -33,13 +34,14 @@ BEGIN
         BEGIN
             VALUE "Comments",         "100% FREEWARE - NOT FOR SALE. Author: MoonKnight (Venompool888). Non-commercial sharing/forks allowed only if 100% free with attribution kept; monetization, resale, or stripping attribution is strictly prohibited. https://github.com/Venompool888/nrfw-openbeta-trainer"
             VALUE "CompanyName",      "MoonKnight (Venompool888)"
-            VALUE "FileDescription",  "NRFW Open Beta Trainer [100% FREE / NOT FOR SALE] by MoonKnight (Venompool888)"
+            VALUE "FileDescription",  "NRFW Open Beta Trainer [100% FREE / NOT FOR SALE] by MoonKnight (Venompool888) - UNOFFICIAL derivative: Wicked Companion"
             VALUE "FileVersion",      "0.4.7"
             VALUE "InternalName",     "MoonKnight_Venompool888_NRFW_OpenBeta_Trainer"
             VALUE "LegalCopyright",   "Copyright (c) 2026 MoonKnight (Venompool888 / venompool). All Rights Reserved. Freeware - Not For Sale."
             VALUE "LegalTrademarks",  "MoonKnight / Venompool888"
             VALUE "OriginalFilename", "NRFW_OpenBeta_Trainer_v0.4.7.exe"
             VALUE "ProductName",      "NRFW Open Beta Trainer by MoonKnight (Venompool888)"
+            VALUE "SpecialBuild",     "Wicked Companion 1.0, an UNOFFICIAL derivative based on official v0.4.7. Changes: built-in minimap (WickedMap), automatic perfect gathering and fishing, automatic melee parry and automatic ranged dodge, lossless fishing toggle and all keyboard shortcuts removed, trainer updates come from https://github.com/suins7/WickedCompanion. Not released or endorsed by MoonKnight (Venompool888)."
 #ifdef NRFW_RC_PRODUCT_VERSION
             VALUE "ProductVersion",   NRFW_RC_PRODUCT_VERSION
 #else
