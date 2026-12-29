@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<!-- ============================================================================
+     Copyright (c) 2026 MoonKnight (Venompool888 / venompool). All Rights Reserved.
+     NON-COMMERCIAL ATTRIBUTION LICENSE — 100% FREE / NOT FOR SALE.
+     Official channels: https://github.com/Venompool888/nrfw-openbeta-trainer
+                        https://pan.quark.cn/s/f2975fac53da
+     Free non-commercial sharing & derivative works are permitted ONLY if 100%
+     free with full MoonKnight / Venompool888 attribution preserved. Commercial
+     use, monetization, resale, paid bundling, or removing author attribution
+     (manually or via automated/AI tools) is strictly prohibited.
+     See LICENSE and NOTICE in the repository root.
+     ============================================================================ -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#131211" />
+  <title>NRFW Open Beta Trainer — MoonKnight (Venompool888)</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <link rel="stylesheet" href="./pc.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header (Compact non-wrapping studio bar) -->
+    <header class="app-header">
+      <div class="header-main">
+        <div class="brand-group">
+          <img id="logoImg" class="brand-logo" alt="No Rest for the Wicked" />
+          <div class="brand-titles">
+            <div class="brand-title-row">
+              <h1 id="appTitle" class="brand-title">恶意不息 Open Beta 修改器</h1>
+              <span id="demoModeBadge" class="badge badge-amber" hidden>DEMO</span>
+            </div>
+            <span id="appSubtitle" class="brand-subtitle">LAN Web Studio · v0.3.9</span>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <button id="btnCmdPalette" type="button" class="cmd-trigger" title="Ctrl+K" data-sfx="tap">
+            <img class="cmd-trigger-icon" data-sprite="IconSearch" alt="" aria-hidden="true" />
+            <span class="cmd-trigger-text" data-i18n="cmdTrigger">快速指令…</span>
+            <kbd class="cmd-kbd">Ctrl K</kbd>
+          </button>
+
+          <button type="button" id="connPill" class="conn-pill conn-offline" aria-haspopup="menu" aria-expanded="false" aria-live="polite" commandfor="accessModeMenu" command="toggle-popover">
+            <span class="conn-dot" aria-hidden="true"></span>
+            <span id="connLabel">连接中...</span>
+            <span id="connMeta" class="conn-meta"></span>
+            <span class="conn-caret" aria-hidden="true">▾</span>
+          </button>
+          <div id="accessModeMenu" class="access-mode-menu" popover="auto">
+            <div focusgroup="menu nomemory" aria-labelledby="connPill">
+              <button type="button" role="menuitemradio" aria-checked="false" data-access-mode="readonly" id="menuModeReadonly">
+                <span data-i18n="modeReadonly">只读（禁止所有写入）</span>
+              </button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-access-mode="risk" id="menuModeRisk" class="menu-item-risk">
+                <span data-i18n="modeRisk">风险（放宽写入限制 · 风险自负）</span>
+              </button>
+              <hr id="menuModeSep" aria-hidden="true" />
+              <button type="button" role="menuitemradio" aria-checked="true" data-access-mode="default" id="menuModeDefault">
+                <span data-i18n="modeDefault">恢复默认（自动检测）</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button id="btnSfx" type="button" class="btn btn-sm btn-sfx-toggle" data-sfx="none" aria-pressed="true" aria-label="音效开 (点击静音)" title="音效开 (点击静音)">
+              <svg class="ui-svg sfx-icon-on" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 5 6.5 9H3.5a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3L11 19V5Z" />
+                <path d="M15.2 9.2a4.3 4.3 0 0 1 0 5.6M18.1 6.7a8 8 0 0 1 0 10.6" />
+              </svg>
+              <svg class="ui-svg sfx-icon-off" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 5 6.5 9H3.5a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3L11 19V5Z" />
+                <path d="m15.5 9.5 5 5M20.5 9.5l-5 5" />
+              </svg>
+            </button>
+            <button id="btnPinModal" type="button" class="btn btn-sm" title="PIN">
+              <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              <span data-i18n="pinBtn">PIN</span>
+            </button>
+            <button id="btnLang" type="button" class="btn btn-sm">EN</button>
+            <a id="linkForgeTop" class="btn btn-sm btn-link btn-tonal-gold" href="/forge" title="装备定制工坊 (原版UI)">
+              <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+              <span data-i18n="forgeStudioBtn">装备定制工坊</span>
+            </a>
+            <a id="linkMobile" class="btn btn-sm btn-link" href="/mobile">
+              <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>
+              <span data-i18n="mobileLink">手机版</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prominent MoonKnight / Venompool888 Freeware & Anti-Resale Banner -->
+      <div id="freewareBanner" class="freeware-banner" role="note"></div>
+      <div class="ornament-divider-row" aria-hidden="true">
+        <div class="wicked-divider" id="headerDivider"></div>
+        <img class="header-ornament" data-sprite="OrnamentTopCentre" alt="" />
+      </div>
+    </header>
+
+    <!-- Main 4-Tab Navigation (Ctrl+1..4) -->
+    <nav class="tab-bar" role="tablist" aria-label="Trainer sections">
+      <button type="button" role="tab" id="tabBtnCore" class="tab-btn" data-tab="core" aria-selected="true">
+        <img class="tab-icon" data-sprite="NavTabStats" alt="" aria-hidden="true" />
+        <span data-i18n="tabCore">核心与职业</span>
+        <span class="tab-kbd">1</span>
+      </button>
+      <button type="button" role="tab" id="tabBtnFinley" class="tab-btn" data-tab="finley" aria-selected="false">
+        <img class="tab-icon" data-sprite="NavTabFinley" alt="" aria-hidden="true" />
+        <span data-i18n="tabFinley">世界与导航</span>
+        <span class="tab-kbd">2</span>
+      </button>
+      <button type="button" role="tab" id="tabBtnItems" class="tab-btn" data-tab="items" aria-selected="false">
+        <img class="tab-icon" data-sprite="NavTabInventory" alt="" aria-hidden="true" />
+        <span data-i18n="tabItems">物品与锻造</span>
+        <span class="tab-kbd">3</span>
+      </button>
+      <button type="button" role="tab" id="tabBtnUpdates" class="tab-btn" data-tab="updates" aria-selected="false">
+        <img class="tab-icon" data-sprite="NavTabSettings" alt="" aria-hidden="true" />
+        <span data-i18n="tabUpdates">升级与伴侣</span>
+        <span class="tab-kbd">4</span>
+      </button>
+    </nav>
+
+    <!-- Tab Panels -->
+    <main class="tab-panels">
+      <!-- ==================== TAB 1: CORE & COMBAT ==================== -->
+      <section id="panelCore" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnCore">
+        <!-- Hero Vitals + Combat Telemetry Bento Strip -->
+        <div class="core-top-bento">
+          <section class="card vitals-card">
+            <div class="card-header">
+              <h2 class="card-title" data-i18n="secVitals">实时状态</h2>
+              <div class="header-btn-group">
+                <span id="coreZonePill" class="badge badge-muted truncate max-zone">—</span>
+                <span id="frameBadge" class="badge badge-muted">—</span>
+              </div>
+            </div>
+            <div id="attachDiagBanner" class="attach-diag-banner" role="status" hidden></div>
+            <div class="vitals-stack">
+              <div class="vital-row">
+                <div class="vital-meta">
+                  <span class="vital-label vital-hp"><img class="vital-glyph" data-sprite="IconVitalHealth" alt="" aria-hidden="true" /><span data-i18n="hp">生命 HP</span></span>
+                  <span id="valHp" class="vital-num mono">0 / 0</span>
+                </div>
+                <div class="vital-bar bar-hp" id="barHpWrap">
+                  <div class="bar-ghost" id="barHpGhost"></div>
+                  <div class="bar-fill" id="barHpFill"></div>
+                </div>
+              </div>
+              <div class="vital-row">
+                <div class="vital-meta">
+                  <span class="vital-label vital-stamina"><img class="vital-glyph" data-sprite="IconVitalStamina" alt="" aria-hidden="true" /><span data-i18n="stamina">体力 Stamina</span></span>
+                  <span id="valStamina" class="vital-num mono">0 / 0</span>
+                </div>
+                <div class="vital-bar bar-stamina" id="barStaminaWrap">
+                  <div class="bar-ghost" id="barStaminaGhost"></div>
+                  <div class="bar-fill" id="barStaminaFill"></div>
+                </div>
+              </div>
+              <div class="vital-row">
+                <div class="vital-meta">
+                  <span class="vital-label vital-focus"><img class="vital-glyph" data-sprite="IconVitalFocus" alt="" aria-hidden="true" /><span data-i18n="focus">专注 Focus</span></span>
+                  <span id="valFocus" class="vital-num mono">0 / 0</span>
+                </div>
+                <div class="vital-bar bar-focus" id="barFocusWrap">
+                  <div class="bar-ghost" id="barFocusGhost"></div>
+                  <div class="bar-fill" id="barFocusFill"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card telemetry-card">
+            <div class="card-header">
+              <div class="card-title-with-icon">
+                <img class="sec-icon" data-sprite="MapPinSword" alt="" aria-hidden="true" />
+                <h2 class="card-title" data-i18n="secTelemetry">实时战斗遥测</h2>
+              </div>
+              <div class="header-btn-group">
+                <span id="tmWeightBadge" class="badge badge-muted">—</span>
+                <span id="tmTickBadge" class="badge badge-muted mono">Tick —</span>
+              </div>
+            </div>
+            <div class="telemetry-grid">
+              <div class="tm-cell">
+                <span class="tm-label" data-i18n="tmArmor">护甲 Armor</span>
+                <strong id="tmArmor" class="tm-value mono">—</strong>
+                <span id="tmDmgRed" class="tm-sub mono">—</span>
+              </div>
+              <div class="tm-cell">
+                <span class="tm-label" data-i18n="tmPoise">韧性 Poise</span>
+                <strong id="tmPoise" class="tm-value mono">—</strong>
+                <div class="mini-bar"><div id="tmPoiseFill" class="mini-bar-fill mini-bar-poise"></div></div>
+              </div>
+              <div class="tm-cell">
+                <span class="tm-label" data-i18n="tmLoad">负重 Equip Load</span>
+                <strong id="tmLoad" class="tm-value mono">—</strong>
+                <div class="mini-bar"><div id="tmLoadFill" class="mini-bar-fill mini-bar-gold"></div></div>
+              </div>
+              <div class="tm-cell">
+                <span class="tm-label" data-i18n="tmCrit">暴击率 / 暴伤</span>
+                <strong id="tmCrit" class="tm-value mono">—</strong>
+                <span id="tmCritMult" class="tm-sub mono">—</span>
+              </div>
+              <div class="tm-cell">
+                <span class="tm-label" data-i18n="tmSpeed">攻速 / 移速</span>
+                <strong id="tmAtkSpd" class="tm-value mono">—</strong>
+                <span id="tmMoveSpd" class="tm-sub mono">—</span>
+              </div>
+              <div class="tm-cell">
+                <span class="tm-label" data-i18n="tmOffense">面板伤害 / 经验</span>
+                <strong id="tmDamage" class="tm-value mono">—</strong>
+                <span id="tmBonus" class="tm-sub mono">—</span>
+              </div>
+            </div>
+            <div class="resist-strip" id="tmResistStrip">
+              <span class="resist-chip"><span data-i18n="resPhys">物理</span> <strong id="resPhys" class="mono">—</strong></span>
+              <span class="resist-chip"><span data-i18n="resFire">火焰</span> <strong id="resFire" class="mono">—</strong></span>
+              <span class="resist-chip"><span data-i18n="resIce">冰霜</span> <strong id="resIce" class="mono">—</strong></span>
+              <span class="resist-chip"><span data-i18n="resLight">雷电</span> <strong id="resLight" class="mono">—</strong></span>
+              <span class="resist-chip resist-plague"><span data-i18n="resPlague">瘟疫</span> <strong id="resPlague" class="mono">—</strong></span>
+              <span class="resist-chip"><span data-i18n="resDiff">难度</span> <strong id="tmRealmDiff" class="mono">—</strong></span>
+            </div>
+          </section>
+        </div>
+
+        <div class="core-grid">
+          <!-- Left Column: Categorized Toggles + Progression -->
+          <div class="col-stack">
+            <section class="card">
+              <div class="card-header">
+                <div class="card-title-with-icon">
+                  <img class="sec-icon" data-sprite="MapPinShield" alt="" aria-hidden="true" />
+                  <h2 class="card-title" data-i18n="secToggles">实时开关 (F1–F7)</h2>
+                </div>
+                <span class="hint" data-i18n="togglesCatHint">生存 · 制作与经济</span>
+              </div>
+              <div class="toggles-group-label" data-i18n="tgCatSurvival">生存与战斗防护</div>
+              <div class="toggles-grid" id="togglesGrid">
+                <button type="button" class="toggle-tile" data-toggle="lockHp" aria-pressed="false">
+                  <span class="toggle-hotkey">F1</span>
+                  <span class="toggle-text" data-i18n="tgHp">实时锁血</span>
+                  <span class="switch-track"><span class="switch-knob"></span></span>
+                </button>
+                <button type="button" class="toggle-tile" data-toggle="lockStamina" aria-pressed="false">
+                  <span class="toggle-hotkey">F2</span>
+                  <span class="toggle-text" data-i18n="tgStamina">实时锁体力</span>
+                  <span class="switch-track"><span class="switch-knob"></span></span>
+                </button>
+                <button type="button" class="toggle-tile" data-toggle="infiniteFocus" aria-pressed="false">
+                  <span class="toggle-hotkey">F3</span>
+                  <span class="toggle-text" data-i18n="tgFocus">无限专注</span>
+                  <span class="switch-track"><span class="switch-knob"></span></span>
+                </button>
+                <button type="button" class="toggle-tile" data-toggle="invincible" aria-pressed="false">
+                  <span class="toggle-hotkey">F4</span>
+                  <span class="toggle-text" data-i18n="tgInvincible">无敌防死</span>
+                  <span class="switch-track"><span class="switch-knob"></span></span>
+                </button>
+                <button type="button" class="toggle-tile" data-toggle="invisible" aria-pressed="false">
+                  <span class="toggle-hotkey">F5</span>
+                  <span class="toggle-text" data-i18n="tgInvisible">隐身模式</span>
+                  <span class="switch-track"><span class="switch-knob"></span></span>
+                </button>
+                <button type="button" class="toggle-tile" data-toggle="infiniteDurability" aria-pressed="false">
+                  <span class="toggle-hotkey">F6</span>
+                  <span class="toggle-text" data-i18n="tgDurability">无限耐久</span>
+                  <span class="switch-track"><span class="switch-knob"></span></span>
+                </button>
+                <button type="button" class="toggle-tile" data-toggle="freeUpgrades" id="btnFreeUpgrades" aria-pressed="false" disabled>
+                  <span class="toggle-hotkey">F7</span>
+                  <span class="toggle-text">
+                    <span data-i18n="tgFreeUpgrades">装备升级、附魔与达诺斯建造免费</span>
+                    <span class="hint" data-i18n="tgFreeUpgradesHint">免材料和金钱 · 仅限离线单人</span>
+                  </span>
+                  <span class="switch-track"><span class="switch-knob"></span></span>
+                </button>
+              </div>
+
+              <div class="toggles-group-label qol-label-row">
+                <span data-i18n="tgCatQol">体验增强 (QoL · 安全可还原)</span>
+                <span id="soloRealmBadge" class="badge badge-muted">—</span>
+              </div>
+              <div class="toggles-grid qol-grid" id="qolTogglesGrid"></div>
+              <div class="qol-speed-row">
+                <button type="button" id="btnSpeedToggle" class="toggle-tile toggle-tile-inline" aria-pressed="false">
+                  <span class="toggle-text" data-i18n="qolSpeed">移动加速倍率</span>
+                  <span class="switch-track"><span class="switch-knob"></span></span>
+                </button>
+                <input id="rangeSpeedMult" type="range" min="1.0" max="2.5" step="0.1" value="1.3" class="range-input flex-1" aria-label="Speed multiplier" />
+                <strong id="valSpeedMult" class="mono speed-readout">1.3×</strong>
+              </div>
+              <div class="qol-parry-row" id="qolParryRow">
+                <span class="toggle-text" data-i18n="qolParry">弹反窗口倍率 (1.0–3.0×)</span>
+                <input id="rangeParryMult" type="range" min="1.0" max="3.0" step="0.05" value="1.00" class="range-input flex-1" aria-label="Parry window multiplier" />
+                <div class="parry-input-wrap">
+                  <input id="inputParryMult" type="number" min="1.0" max="3.0" step="0.05" value="1.00" class="input input-num input-parry mono" aria-label="Parry window multiplier input" />
+                  <span class="mono speed-readout-unit">×</span>
+                </div>
+              </div>
+              <div class="qol-multipliers-stack" id="qolMultipliersStack">
+                <div class="qol-mult-card" id="qolGatherRow">
+                  <div class="qol-mult-head">
+                    <span class="toggle-text" data-i18n="qolGatherDrop">采集掉落倍率 (1–10×)</span>
+                    <div class="qol-mult-meta">
+                      <span id="badgeGatherDropScope" class="badge badge-amber" data-i18n="scopeSoloOnly">仅单人</span>
+                      <label class="mono mult-readout"><input id="valGatherDropMult" class="rate-edit" type="number" inputmode="numeric" min="1" max="10" step="1" value="1" aria-label="采集掉落倍率" disabled> ×</label>
+                    </div>
+                  </div>
+                  <div class="qol-mult-body">
+                    <input id="rangeGatherDropMult" type="range" min="1" max="10" step="1" value="1" class="range-input flex-1" aria-label="Gather drop multiplier" disabled />
+                    <div class="mult-presets" role="group" aria-label="Gather drop presets">
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="gatherDropMultiplier" data-val="1" disabled>1×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="gatherDropMultiplier" data-val="2" disabled>2×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="gatherDropMultiplier" data-val="3" disabled>3×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="gatherDropMultiplier" data-val="5" disabled>5×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="gatherDropMultiplier" data-val="10" disabled>10×</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="qol-mult-card" id="qolExpRow">
+                  <div class="qol-mult-head">
+                    <span class="toggle-text" data-i18n="qolExpMult">经验获取倍率 (1–10×)</span>
+                    <div class="qol-mult-meta">
+                      <span id="badgeExpScope" class="badge badge-green" data-i18n="scopePersonalCoop">个人 · 联机可用</span>
+                      <label class="mono mult-readout"><input id="valExpMult" class="rate-edit" type="number" inputmode="decimal" min="1" max="10" step="0.05" value="1.00" aria-label="经验获取倍率" disabled> ×</label>
+                    </div>
+                  </div>
+                  <div class="qol-mult-body">
+                    <input id="rangeExpMult" type="range" min="1" max="10" step="0.05" value="1" class="range-input flex-1" aria-label="XP gain multiplier" disabled />
+                    <div class="mult-presets" role="group" aria-label="XP gain presets">
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="expMultiplier" data-val="1" disabled>1×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="expMultiplier" data-val="2" disabled>2×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="expMultiplier" data-val="3" disabled>3×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="expMultiplier" data-val="5" disabled>5×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="expMultiplier" data-val="10" disabled>10×</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="qol-mult-card" id="qolInsightRow">
+                  <div class="qol-mult-head">
+                    <span class="toggle-text" data-i18n="qolInsightMult">职业洞察倍率 (1–10×)</span>
+                    <div class="qol-mult-meta">
+                      <span id="badgeInsightScope" class="badge badge-green" data-i18n="scopePersonalCoop">个人 · 联机可用</span>
+                      <label class="mono mult-readout"><input id="valInsightMult" class="rate-edit" type="number" inputmode="decimal" min="1" max="10" step="0.05" value="1.00" aria-label="职业洞察倍率" disabled> ×</label>
+                    </div>
+                  </div>
+                  <div class="qol-mult-body">
+                    <input id="rangeInsightMult" type="range" min="1" max="10" step="0.05" value="1" class="range-input flex-1" aria-label="Class insight multiplier" disabled />
+                    <div class="mult-presets" role="group" aria-label="Class insight presets">
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="insightMultiplier" data-val="1" disabled>1×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="insightMultiplier" data-val="2" disabled>2×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="insightMultiplier" data-val="3" disabled>3×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="insightMultiplier" data-val="5" disabled>5×</button>
+                      <button type="button" class="btn btn-xs mult-chip" data-qol-mult="insightMultiplier" data-val="10" disabled>10×</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <h2 class="card-title" data-i18n="secProgression">等级与塞利姆核心</h2>
+                <span id="valExp" class="hint mono">EXP: 0</span>
+              </div>
+              <div class="prog-split-grid">
+                <div class="prog-row">
+                  <label class="field-label" for="inputLevel" data-i18n="lblLevel">等级 (1–60)</label>
+                  <div class="inline-controls">
+                    <input id="inputLevel" type="number" min="1" max="60" value="1" class="input input-num mono" />
+                    <button id="btnLevelApply" type="button" class="btn btn-primary" data-i18n="apply">应用</button>
+                    <button type="button" class="btn" data-level-delta="-1">-1</button>
+                    <button type="button" class="btn" data-level-delta="1">+1</button>
+                    <button type="button" class="btn" data-level-delta="5">+5</button>
+                    <button id="btnLevelMax" type="button" class="btn btn-tonal-gold" data-i18n="max60">满级 60</button>
+                  </div>
+                </div>
+                <div class="prog-row">
+                  <label class="field-label" for="inputCerim" data-i18n="lblCerim">塞利姆核心 (0–99,999)</label>
+                  <div class="inline-controls">
+                    <input id="inputCerim" type="number" min="0" max="99999" value="0" class="input input-num mono" />
+                    <button id="btnCerimApply" type="button" class="btn btn-tonal-gold" data-i18n="apply">应用</button>
+                    <button type="button" class="btn" data-cerim-delta="-1">-1</button>
+                    <button type="button" class="btn" data-cerim-delta="1">+1</button>
+                    <button type="button" class="btn" data-cerim-delta="5">+5</button>
+                    <button type="button" class="btn" data-cerim-delta="10">+10</button>
+                    <button id="btnCerimUnlockAll" type="button" class="btn btn-primary" data-i18n="unlockAllCores">全部解锁</button>
+                  </div>
+                  <div id="hintCerimUnlockAll" class="hint cerim-unlock-hint" data-i18n="cerimUnlockAllHint">仅解锁公开商店(39)+Boss脓液(9)核心，排除隐藏/阵营核心，保留已装备与当前核心数（重进游戏按已获取减去已花费重算）</div>
+                </div>
+              </div>
+            </section>
+
+            <article class="card loadout-card" id="loadoutsCard">
+              <div class="card-header">
+                <div class="card-title-with-icon">
+                  <img class="sec-icon" data-sprite="NavTabInventory" alt="" aria-hidden="true" />
+                  <h2 class="card-title" data-i18n="secLoadouts">配装方案 (Loadouts)</h2>
+                </div>
+                <div class="header-btn-group">
+                  <span id="loadoutStatusBadge" class="badge badge-muted">—</span>
+                  <button id="btnLoadoutRefresh" type="button" class="btn btn-xs" data-i18n="refresh">刷新</button>
+                </div>
+              </div>
+
+              <div class="loadout-live-strip" id="loadoutLiveStrip" aria-label="Current hero build summary">
+                <span class="loadout-stat-chip"><span data-i18n="loLiveHandLbl">主手</span> <strong id="loLiveHand" class="mono">—</strong></span>
+                <span class="loadout-stat-chip"><span data-i18n="loLiveCoresLbl">核心</span> <strong id="loLiveCores" class="mono">0/6</strong></span>
+                <span class="loadout-stat-chip"><span data-i18n="loLiveRunesLbl">符文</span> <strong id="loLiveRunes" class="mono">0/8</strong></span>
+                <span class="loadout-stat-chip"><span data-i18n="loLiveTraitsLbl">特质</span> <strong id="loLiveTraits" class="mono">0/6</strong></span>
+                <span id="loCombatPill" class="badge badge-red" data-i18n="loInCombat" hidden>战斗中</span>
+              </div>
+
+              <div id="loadoutNotice" class="loadout-notice" role="status" hidden></div>
+
+              <form id="loadoutSaveForm" class="loadout-save-row" novalidate>
+                <label class="visually-hidden" for="inputLoadoutName" data-i18n="loadoutNameLbl">配装名称</label>
+                <input id="inputLoadoutName" name="loadoutName" type="text" maxlength="48" autocomplete="off" enterkeyhint="done" class="input flex-1" data-i18n-placeholder="loadoutNamePh" placeholder="输入配装名称（如：暗影镰刀）..." />
+                <button id="btnLoadoutSave" type="submit" class="btn btn-tonal-gold" data-i18n="loadoutSave">保存当前</button>
+                <button id="btnLoadoutOverwrite" type="button" class="btn" data-i18n="loadoutOverwrite" hidden>覆盖所选</button>
+              </form>
+
+              <div id="loadoutsList" class="loadouts-list" role="listbox" aria-label="Saved loadouts"></div>
+            </article>
+          </div>
+
+          <!-- Right Column: Active Class & 24 Classes Crest Gallery -->
+          <section class="card card-fill">
+            <div class="card-header">
+              <div class="card-title-with-icon">
+                <img class="sec-icon" data-sprite="NavTabClasses" alt="" aria-hidden="true" />
+                <h2 class="card-title" data-i18n="secClasses">职业领悟 (24 职业)</h2>
+              </div>
+              <div class="header-btn-group">
+                <button id="btnAllAdd10k" type="button" class="btn btn-sm" data-i18n="allAdd10k">全职业 +10k</button>
+                <button id="btnUnlockAllClasses" type="button" class="btn btn-sm btn-primary" data-i18n="unlockAllClasses">全部解锁</button>
+              </div>
+            </div>
+
+            <div class="active-class-bar">
+              <img id="activeClassIcon" class="class-crest-lg" alt="" />
+              <div class="active-class-info">
+                <div class="active-class-name-row">
+                  <span class="badge badge-gold" data-i18n="activeClass">当前职业</span>
+                  <strong id="activeClassName">—</strong>
+                  <span id="activeClassPts" class="mono hint">0</span>
+                </div>
+                <div class="inline-controls">
+                  <input id="inputActiveInsight" type="number" min="0" max="60000" value="10000" class="input input-num mono" aria-label="Active class insight" />
+                  <button id="btnActiveSet" type="button" class="btn btn-sm btn-tonal-gold" data-i18n="set">设置</button>
+                  <button type="button" class="btn btn-sm" data-active-delta="1000">+1k</button>
+                  <button type="button" class="btn btn-sm" data-active-delta="10000">+10k</button>
+                  <button id="btnActiveMax" type="button" class="btn btn-sm" data-i18n="max">满值</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="classList" class="class-list" role="listbox" aria-label="Playable classes"></div>
+
+            <div class="class-footer-bar">
+              <div class="class-selected-label">
+                <span data-i18n="selected">已选</span>: <strong id="selectedClassLabel">—</strong>
+              </div>
+              <div class="inline-controls">
+                <input id="inputClassInsight" type="number" min="0" max="60000" value="10000" class="input input-num mono" aria-label="Selected class insight" />
+                <button id="btnClassSet" type="button" class="btn btn-sm btn-tonal-gold" data-i18n="set">设置</button>
+                <button type="button" class="btn btn-sm" data-class-delta="1000">+1k</button>
+                <button type="button" class="btn btn-sm" data-class-delta="10000">+10k</button>
+                <button id="btnClassMax" type="button" class="btn btn-sm">60k</button>
+                <button id="btnSelectActiveClass" type="button" class="btn btn-sm" data-i18n="selectActive">选当前</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: WORLD & NAV (SCHEME A) ==================== -->
+      <section id="panelFinley" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnFinley" hidden="until-found">
+        <div class="finley-split">
+          <!-- Left: Switchable Finley Command Center / Nearby Shortcuts -->
+          <section class="card finley-cmd-card">
+            <div class="world-mode-switcher" role="group" aria-label="World mode">
+              <button type="button" id="btnWorldModeFinley" class="world-mode-btn is-active" aria-pressed="true" data-i18n="worldModeFinley">芬利商人</button>
+              <button type="button" id="btnWorldModeShortcuts" class="world-mode-btn" aria-pressed="false" data-i18n="worldModeShortcuts">附近捷径</button>
+            </div>
+
+            <div id="worldLeftFinley" class="world-left-pane">
+              <div class="card-header">
+                <div class="card-title-with-icon">
+                  <img class="sec-icon" data-sprite="NavTabFinley" alt="" aria-hidden="true" />
+                  <h2 class="card-title" data-i18n="secFinley">芬利指挥中心</h2>
+                </div>
+                <span id="finleyStateBadge" class="badge badge-muted">—</span>
+              </div>
+
+              <div class="finley-hero">
+                <div class="finley-portrait-ring">
+                  <img id="finleyOrnamentImg" class="finley-ring-ornament" data-sprite="DanosImageOrnament" alt="" aria-hidden="true" />
+                  <svg class="finley-countdown-svg" viewBox="0 0 128 128" aria-hidden="true">
+                    <circle class="ring-bg" cx="64" cy="64" r="56" />
+                    <circle id="finleyCountdownArc" class="ring-fg" cx="64" cy="64" r="56" />
+                  </svg>
+                  <img id="finleyPortraitImg" class="finley-portrait" alt="Finley" />
+                  <div class="finley-timer-pill mono">
+                    <img class="tiny-glyph" data-sprite="TimeClockGlyph" alt="" aria-hidden="true" />
+                    <span id="finleyCountdownText">--:--</span>
+                  </div>
+                </div>
+
+                <div class="finley-meta">
+                  <div id="finleySpotName" class="finley-spot-title">—</div>
+                  <div id="finleySpotRegion" class="hint">—</div>
+                  <div id="finleyLandmarkTip" class="finley-landmark">—</div>
+                  <div class="finley-distance-row">
+                    <span id="finleyDistPill" class="badge badge-gold mono">—</span>
+                    <span id="finleyClockSource" class="hint">07:00</span>
+                  </div>
+                  <button id="finleyNearestWhisperPill" type="button" class="finley-nearest-whisper-pill" hidden>
+                    <span class="whisper-swirl-chip is-ft" aria-hidden="true"></span>
+                    <span id="finleyNearestWhisperText">—</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="finley-actions">
+                <button id="btnFinleyRestock" type="button" class="btn btn-primary flex-1" data-i18n="finleyRestock">立即补货 (芬利与全部商人)</button>
+                <button id="btnFinleyTeleport" type="button" class="btn btn-tonal-gold" data-i18n="finleyTeleport" disabled>传送</button>
+              </div>
+              <div class="finley-relocate-row">
+                <select id="selectFinleySpot" class="input input-sm flex-1" aria-label="Finley spot"></select>
+                <button id="btnFinleyRelocate" type="button" class="btn btn-sm" data-i18n="finleyRelocate" disabled>切换点位</button>
+              </div>
+              <div id="finleyCapHint" class="cap-note"></div>
+
+              <div class="offers-header">
+                <span class="field-label" data-i18n="finleyOffersTitle">易物与商品货架</span>
+                <div class="filter-pills" id="finleyOfferFilters">
+                  <button type="button" class="pill-btn" data-offer-filter="all" aria-pressed="true" data-i18n="filterAll">全部</button>
+                  <button type="button" class="pill-btn" data-offer-filter="fixed" aria-pressed="false" data-i18n="filterFixed">常驻</button>
+                  <button type="button" class="pill-btn" data-offer-filter="rotating" aria-pressed="false" data-i18n="filterRotating">轮换</button>
+                </div>
+              </div>
+              <div id="finleyOffersList" class="finley-offers-list"></div>
+            </div>
+
+            <div id="worldLeftShortcuts" class="world-left-pane" hidden>
+              <div class="sc-compact-filters">
+                <div class="sc-filter-row">
+                  <button id="btnScCoreOnly" type="button" class="btn btn-sm filter-chip flex-1" aria-pressed="true" data-i18n="coreOnly">仅核心捷径</button>
+                  <button id="btnScClosedOnly" type="button" class="btn btn-sm filter-chip flex-1" aria-pressed="false" data-i18n="closedOnly">仅未开启</button>
+                </div>
+                <div class="sc-filter-row">
+                  <select id="selectScType" class="input input-sm flex-1"></select>
+                  <select id="selectScRadius" class="input input-sm flex-1"></select>
+                </div>
+                <div class="search-wrap">
+                  <img class="search-icon" data-sprite="IconSearch" alt="" aria-hidden="true" />
+                  <input id="inputScSearch" type="search" class="input input-search" data-i18n-placeholder="searchShortcuts" placeholder="搜索描述 / 区域 / GUID..." />
+                </div>
+              </div>
+              <div class="sc-summary-row">
+                <span id="scSummaryText" class="hint">—</span>
+                <span id="scBridgeBadge" class="badge badge-muted">—</span>
+              </div>
+              <div class="table-wrap sc-compact-table-wrap">
+                <table class="sc-table sc-table-compact">
+                  <thead>
+                    <tr>
+                      <th data-i18n="colType">类型</th>
+                      <th data-i18n="colDesc">描述</th>
+                      <th data-i18n="colDist">距离</th>
+                      <th data-i18n="colStatus">状态</th>
+                      <th data-i18n="colAction">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="scTableBody"></tbody>
+                </table>
+              </div>
+              <div class="sc-compact-actions">
+                <div class="sc-filter-row">
+                  <button id="btnScTriggerSel" type="button" class="btn btn-sm btn-primary flex-1" data-i18n="triggerSelected" disabled>开启选中</button>
+                  <button id="btnScCloseSel" type="button" class="btn btn-sm flex-1" data-i18n="closeSelected" disabled>关闭选中</button>
+                </div>
+                <button id="btnScTriggerNearest" type="button" class="btn btn-sm btn-tonal-gold full-w" data-i18n="triggerNearest">开启最近未开</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right: World Map (Finley mode) OR Pure Shortcut Radar (Shortcuts mode) -->
+          <section id="worldRightMap" class="card world-map-card">
+            <div class="card-header">
+              <div class="card-title-with-icon">
+                <img class="sec-icon" data-sprite="IconWhisperSwirl" alt="" aria-hidden="true" />
+                <h2 class="card-title" data-i18n="secWorldMap">圣地岛 Isola Sacra 实时地图</h2>
+              </div>
+              <div class="map-toolbar">
+                <div class="filter-pills" id="mapLayerToggles">
+                  <button type="button" class="pill-btn" data-layer="whispers" aria-pressed="true" data-i18n="layerWhispers">低语</button>
+                  <button type="button" class="pill-btn" data-layer="finley" aria-pressed="true" data-i18n="layerFinley">芬利</button>
+                  <button type="button" class="pill-btn" data-layer="plague" aria-pressed="true" data-i18n="layerPlague">瘟疫</button>
+                  <button type="button" class="pill-btn" data-layer="trail" aria-pressed="true" data-i18n="layerTrail">轨迹</button>
+                </div>
+                <div class="map-zoom-btns">
+                  <button id="btnMapFollow" type="button" class="btn btn-xs btn-map-follow is-active" aria-pressed="true" title="Follow Hero" aria-label="Follow Hero">
+                    <svg class="map-ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2" />
+                      <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+                      <path d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                  </button>
+                  <button id="btnMapZoomIn" type="button" class="btn btn-xs" title="Zoom In">+</button>
+                  <button id="btnMapZoomOut" type="button" class="btn btn-xs" title="Zoom Out">−</button>
+                  <button id="btnMapReset" type="button" class="btn btn-xs" title="Reset View">⟲</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="isola-map-wrap" id="isolaMapWrap">
+              <canvas id="isolaMapCanvas" class="isola-map-canvas" width="900" height="540" aria-label="Isola Sacra interactive world map"></canvas>
+              <div id="mapCoordsReadout" class="map-hud-coords mono">X — · Z —</div>
+              <div id="mapLegend" class="map-hud-legend">
+                <span class="legend-item"><i class="lg-dot lg-finley"></i><span data-i18n="lgFinley">芬利</span></span>
+                <span class="legend-item"><i class="lg-dot lg-whisper-on"></i><span data-i18n="lgWhisperOn">已解锁低语</span></span>
+                <span class="legend-item"><i class="lg-dot lg-whisper-off"></i><span data-i18n="lgWhisperOff">未解锁</span></span>
+                <span class="legend-item"><i class="lg-dot lg-hero"></i><span data-i18n="lgHero">主角</span></span>
+              </div>
+              <div id="mapDetailCard" class="map-detail-card" hidden>
+                <div class="map-detail-head">
+                  <strong id="mapDetailTitle">—</strong>
+                  <button id="btnMapDetailClose" type="button" class="btn btn-xs" aria-label="Close">×</button>
+                </div>
+                <div id="mapDetailMeta" class="hint">—</div>
+                <div id="mapDetailCoords" class="mono map-detail-coords">—</div>
+                <div id="mapDetailActions" class="map-detail-actions"></div>
+              </div>
+            </div>
+
+            <div class="map-inset-bar">
+              <span class="map-inset-label" data-i18n="undergroundInset">地下 / 室内点位</span>
+              <div id="mapInsetStrip" class="map-inset-strip"></div>
+              <button id="btnUnlockAllWhispers" type="button" class="btn btn-xs btn-tonal-gold" data-i18n="unlockAllWhispers">解锁全部低语</button>
+            </div>
+          </section>
+
+          <section id="worldRightRadar" class="card radar-card world-radar-panel" hidden>
+            <div class="card-header">
+              <div class="card-title-with-icon">
+                <img class="sec-icon" data-sprite="IconShortcutDoor" alt="" aria-hidden="true" />
+                <h2 class="card-title" data-i18n="secRadarCompass">附近捷径雷达</h2>
+                <div class="hero-pos-pill mono" id="heroPosPill">
+                  <span id="heroZoneText">—</span>
+                  <span id="heroCoordsText">(0.0, 0.0, 0.0)</span>
+                </div>
+              </div>
+              <div class="header-btn-group">
+                <span id="radarScaleBadge" class="badge badge-gold mono">50m</span>
+                <button id="btnRadarShowMap" type="button" class="btn btn-xs filter-chip" aria-pressed="true" data-i18n="radarShowMap">显示地图</button>
+                <button id="btnScRefresh" type="button" class="btn btn-xs" data-i18n="refresh">刷新</button>
+              </div>
+            </div>
+            <div class="radar-stage-shell">
+              <div class="radar-stage radar-stage-lg" id="radarStageWrap">
+                <img class="radar-ornament radar-ornament-lg" data-sprite="DanosImageOrnament" alt="" aria-hidden="true" />
+                <canvas id="radarCanvas" class="radar-canvas radar-canvas-lg" width="420" height="420" aria-label="Proximity shortcut radar compass"></canvas>
+                <div id="radarHoverPopover" class="radar-hover-popover" hidden></div>
+              </div>
+            </div>
+            <div class="radar-footer-bar">
+              <div class="radar-legend">
+                <span class="legend-item"><i class="lg-dot lg-sc-closed"></i><span data-i18n="scClosed">未开启</span></span>
+                <span class="legend-item"><i class="lg-dot lg-sc-open"></i><span data-i18n="scOpen">已开启</span></span>
+                <span class="legend-item"><i class="lg-dot lg-sc-reuse"></i><span data-i18n="scReuse">复用/舵轮</span></span>
+                <span class="legend-item"><i class="lg-dot lg-sc-lock"></i><span data-i18n="scLocked">不可用</span></span>
+              </div>
+              <span id="radarHoverLabel" class="hint truncate">—</span>
+            </div>
+          </section>
+        </div>
+
+        <!-- Bottom: World Control Studio -->
+        <section class="card world-studio-card">
+          <div class="world-studio-grid">
+            <!-- Time of Day -->
+            <div class="ws-block">
+              <div class="ws-block-head">
+                <span class="ws-title" data-i18n="secTime">昼夜时间</span>
+                <div class="inline-controls">
+                  <strong id="valRealmTime" class="mono badge badge-gold">--:--</strong>
+                  <button id="btnTimePause" type="button" class="btn btn-xs" aria-pressed="false" data-i18n="clockPause">暂停</button>
+                </div>
+              </div>
+              <div class="time-chips" id="timePresetChips"></div>
+              <div class="ws-slider-row">
+                <input id="rangeRealmHour" type="range" min="0" max="24" step="0.25" value="12" class="range-input flex-1" aria-label="Hour of day" />
+                <span id="valTimePhase" class="hint">—</span>
+              </div>
+            </div>
+
+            <!-- Dynamic Weather -->
+            <div class="ws-block ws-weather-block" id="wsWeatherBlock">
+              <div class="ws-block-head">
+                <span class="ws-title" data-i18n="secWeather">天气</span>
+                <div class="inline-controls">
+                  <span id="valWeatherPreset" class="badge badge-muted">—</span>
+                  <button id="btnWeatherDynamic" type="button" class="btn btn-xs filter-chip" aria-pressed="false" data-i18n="weatherDyn" disabled>动态</button>
+                </div>
+              </div>
+              <div class="weather-chips" id="weatherPresetChips"></div>
+            </div>
+
+            <!-- Plague & Pestilence -->
+            <div class="ws-block ws-plague-block">
+              <div class="ws-block-head">
+                <span class="ws-title"><img class="tiny-glyph" data-sprite="PlagueZoneIcon" alt="" aria-hidden="true" /><span data-i18n="secPlague">瘟疫蔓延度</span></span>
+                <div class="inline-controls">
+                  <strong id="valPlagueLevel" class="badge badge-plague mono">Lv.—</strong>
+                  <span id="badgePlagueOutbreak" class="badge badge-muted">—</span>
+                </div>
+              </div>
+              <div class="mini-bar mini-bar-lg"><div id="plagueGaugeFill" class="mini-bar-fill mini-bar-plague"></div></div>
+              <div class="ws-plague-row">
+                <div id="valPlagueZone" class="hint truncate flex-1">—</div>
+                <button id="btnCleansePestilence" type="button" class="btn btn-xs btn-plague" data-i18n="cleansePestilence" disabled>一键消除灾地</button>
+              </div>
+              <div id="hintPlagueCleanse" class="hint ws-plague-note" data-i18n="cleansePestilenceHint">仅消除灾地状态与词缀，区域内已刷新怪物可能仍存在</div>
+            </div>
+
+            <!-- Danos Projects + All Vendors -->
+            <div class="ws-block ws-danos-block">
+              <div class="ws-danos-top">
+                <img id="danosPortraitImg" class="danos-avatar" alt="Danos" />
+                <div class="ws-danos-info">
+                  <span class="ws-title" data-i18n="secDanos">达诺斯工程 & 商人补货</span>
+                  <div id="danosStatusText" class="hint truncate">—</div>
+                </div>
+                <button id="btnDanosFinish" type="button" class="btn btn-xs btn-tonal-gold" data-i18n="danosFinish" disabled>完成工程</button>
+              </div>
+              <div class="vendor-strip">
+                <img class="vendor-ico" data-sprite="VendorSmithy" alt="" title="Fillmore" />
+                <img class="vendor-ico" data-sprite="VendorEnchanter" alt="" title="Eleanor" />
+                <img class="vendor-ico" data-sprite="VendorAlchemist" alt="" title="Alchemist" />
+                <img class="vendor-ico" data-sprite="VendorCook" alt="" title="Gordon" />
+                <img class="vendor-ico" data-sprite="VendorTailor" alt="" title="Mira & Meri" />
+                <img class="vendor-ico" data-sprite="VendorWoodcrafter" alt="" title="Whittacker" />
+                <button id="btnRestockAllWorld" type="button" class="btn btn-xs btn-primary" data-i18n="restockAllBtn">全员补货</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ==================== TAB 3: INVENTORY & FORGE ==================== -->
+      <section id="panelItems" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnItems" hidden="until-found">
+        <!-- Currency & Recipes Strip -->
+        <div class="card currency-strip">
+          <div class="currency-group">
+            <span class="curr-chip"><img data-sprite="CurrencyGold" alt="" /><input id="inputGold" type="number" min="0" max="99999" value="0" class="input input-curr mono" aria-label="Gold" /><span>G</span></span>
+            <span class="curr-chip"><img data-sprite="CurrencySilver" alt="" /><input id="inputSilver" type="number" min="0" max="99" value="0" class="input input-curr-sm mono" aria-label="Silver" /><span>S</span></span>
+            <span class="curr-chip"><img data-sprite="CurrencyBronze" alt="" /><input id="inputCopper" type="number" min="0" max="99" value="0" class="input input-curr-sm mono" aria-label="Copper" /><span>C</span></span>
+            <button id="btnGoldSet" type="button" class="btn btn-sm btn-primary" data-i18n="set">设置</button>
+            <button type="button" class="btn btn-sm" data-gold-delta="100000">+10G</button>
+            <button type="button" class="btn btn-sm" data-gold-delta="1000000">+100G</button>
+          </div>
+          <div class="currency-sep"></div>
+          <div class="currency-group">
+            <span class="curr-chip"><img data-sprite="CurrencyCrucible" alt="" /><span data-i18n="gloamseed">微光种子</span><input id="inputCrucible" type="number" min="0" max="999999" value="0" class="input input-curr mono" aria-label="Gloamseed" /></span>
+            <button id="btnCrucibleSet" type="button" class="btn btn-sm btn-tonal-gold" data-i18n="set">设置</button>
+          </div>
+          <div class="currency-sep"></div>
+          <button id="btnUnlockRecipes" type="button" class="btn btn-sm btn-tonal-gold">
+            <span data-i18n="unlockRecipes">解锁全部配方</span>
+            <span id="recipeProgress" class="mono">— / —</span>
+          </button>
+          <a id="linkForgeTab3" class="btn btn-sm btn-primary btn-link" href="/forge">
+            <span data-i18n="forgeStudioTabBtn">装备定制工坊 (原版UI)</span>
+          </a>
+        </div>
+
+        <div class="items-layout">
+          <!-- Left: Hand-painted Category Tabs + Search + Responsive Visual Grid -->
+          <section class="card items-left-pane">
+            <div class="bag-toolbar">
+              <div id="bagCategoryBar" class="bag-cat-bar" role="group" aria-label="Inventory categories"></div>
+              <div class="bag-search-row">
+                <div class="search-wrap">
+                  <img class="search-icon" data-sprite="IconSearch" alt="" aria-hidden="true" />
+                  <input id="inputBagSearch" type="search" class="input input-search" data-i18n-placeholder="searchBag" placeholder="搜索背包物品..." />
+                </div>
+                <button id="btnBagRefresh" type="button" class="btn btn-sm" data-i18n="refresh">刷新</button>
+                <span id="bagCountBadge" class="hint mono">0</span>
+              </div>
+            </div>
+
+            <div class="inv-grid-wrap">
+              <div id="invGrid" class="inv-grid" role="grid" aria-label="Inventory items"></div>
+              <div id="qtyPopover" class="qty-popover" hidden>
+                <div class="qty-popover-title" id="qtyPopoverTitle">—</div>
+                <div class="qty-popover-row">
+                  <input id="qtyPopoverInput" type="number" min="1" max="9999" value="1" class="input input-num mono" aria-label="Quantity" />
+                  <button id="qtyPopoverX10" type="button" class="btn btn-sm">×10</button>
+                  <button id="qtyPopoverX99" type="button" class="btn btn-sm">×99</button>
+                </div>
+                <div class="qty-popover-actions">
+                  <button id="qtyPopoverApply" type="button" class="btn btn-sm btn-primary" data-i18n="apply">应用</button>
+                  <button id="qtyPopoverClose" type="button" class="btn btn-sm" data-i18n="close">关闭</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right: Inspector + 3-Mode Editor (Spawner / Affixes / Forge & Presets) -->
+          <div class="col-stack items-right-pane">
+            <section class="card" id="inspectorCard">
+              <div class="card-header inspector-header-wrap">
+                <h2 class="card-title" data-i18n="secInspector">物品检查器与潜能编辑</h2>
+                <div class="pc-forge2-bar">
+                  <span id="pcHeroModMeter" class="badge badge-muted mono" title="角色全身活跃效果上限 81 (#24)">0/81</span>
+                  <span id="pcPassiveRuneMeter" class="badge badge-muted mono" title="全身被动修饰符文上限 16 (#23)">0/16</span>
+                  <label class="inline-opt pc-free-toggle" title="深度自由模式：解锁 0–4 孔、蓝紫融合、6词条+4宝石、全词条池与戒指/箭袋孔位">
+                    <input id="chkPcFreeMode" type="checkbox" />
+                    <span data-i18n="freeModeLabel">深度自由</span>
+                  </label>
+                  <span id="inspectorMeta" class="hint mono">—</span>
+                </div>
+              </div>
+
+              <div class="inspector-hero" id="inspectorHero">
+                <div class="inspector-slot" id="inspectorSlot">
+                  <img id="inspectorIcon" alt="" />
+                </div>
+                <div class="inspector-info">
+                  <div class="inspector-name-row">
+                    <strong id="inspectorName" data-i18n="selectItemHint">请从左侧背包选择物品</strong>
+                    <span id="inspectorRarityBadge" class="badge badge-muted">—</span>
+                  </div>
+                  <div id="inspectorSub" class="hint">—</div>
+                  <div id="inspectorCapNote" class="cap-note"></div>
+                </div>
+              </div>
+
+              <div class="inspector-fields">
+                <div class="field-cell">
+                  <label class="field-label-sm" for="inputItemLevel" data-i18n="itemLevel">等级 (1–34)</label>
+                  <input id="inputItemLevel" type="number" min="1" max="34" value="1" class="input input-sm mono" />
+                  <div class="pc-lvl-chips" id="pcLevelTierBtns" role="group" aria-label="Quick level presets">
+                    <button type="button" class="pc-lvl-chip" data-lvl="11">Lv11</button>
+                    <button type="button" class="pc-lvl-chip" data-lvl="19">Lv19</button>
+                    <button type="button" class="pc-lvl-chip" data-lvl="34">Lv34</button>
+                  </div>
+                </div>
+                <div class="field-cell">
+                  <label class="field-label-sm" for="selectItemRarity" data-i18n="rarity">稀有度</label>
+                  <select id="selectItemRarity" class="input input-sm"></select>
+                </div>
+                <div class="field-cell">
+                  <label class="field-label-sm" for="inputItemCount" data-i18n="quantity">数量</label>
+                  <input id="inputItemCount" type="number" min="1" max="9999" value="1" class="input input-sm mono" />
+                </div>
+                <div class="field-cell field-actions">
+                  <button id="btnItemStatsApply" type="button" class="btn btn-sm btn-primary" data-i18n="applyStats">应用属性</button>
+                  <button id="btnItemRepair" type="button" class="btn btn-sm" data-i18n="repair">满耐久</button>
+                </div>
+              </div>
+
+              <div class="potential-grid" id="potentialGrid">
+                <div class="field-cell">
+                  <label class="field-label-sm" for="selectPotSockets" id="lblSockets" data-i18n="sockets">宝石槽位</label>
+                  <select id="selectPotSockets" class="input input-sm"></select>
+                </div>
+                <div class="field-cell">
+                  <label class="field-label-sm" for="selectFusionLinks" data-i18n="fusionLinks">融合连接</label>
+                  <select id="selectFusionLinks" class="input input-sm">
+                    <option value="0">0</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                  </select>
+                </div>
+                <div class="field-cell">
+                  <label class="field-label-sm" for="inputStoredPot" data-i18n="storedPot">存储潜能 (0–999)</label>
+                  <input id="inputStoredPot" type="number" min="0" max="999" value="0" class="input input-sm mono" />
+                </div>
+                <div class="field-cell field-actions">
+                  <button id="btnPotentialApply" type="button" class="btn btn-sm btn-tonal-gold" data-i18n="applyPotential">应用潜能</button>
+                </div>
+              </div>
+
+              <details id="pcAdvancedBase" class="pc-adv-details">
+                <summary class="pc-adv-summary" data-i18n="advBaseSummary">高级底材（生成等级 / 种子 / 自定义耐久）</summary>
+                <div class="pc-adv-grid">
+                  <div class="field-cell">
+                    <label class="field-label-sm" for="inputItemCreationLevel" data-i18n="creationLevel">生成等级 (1–34)</label>
+                    <input id="inputItemCreationLevel" type="number" min="1" max="34" value="1" class="input input-sm mono" />
+                  </div>
+                  <div class="field-cell">
+                    <label class="field-label-sm" for="inputItemSeed" data-i18n="itemSeed">种子 (Seed)</label>
+                    <div class="pc-seed-row">
+                      <input id="inputItemSeed" type="number" step="1" value="0" class="input input-sm mono" />
+                      <button id="btnItemSeedReroll" type="button" class="btn btn-xs" data-i18n="rerollSeed">随机</button>
+                    </div>
+                  </div>
+                  <div class="field-cell">
+                    <label class="field-label-sm" for="inputItemDurability" data-i18n="customDurability">耐久值</label>
+                    <input id="inputItemDurability" type="number" min="0" max="100000" value="100" class="input input-sm mono" />
+                  </div>
+                  <div class="field-cell field-actions">
+                    <button id="btnItemAdvApply" type="button" class="btn btn-sm btn-tonal-gold" data-i18n="applyAdvBase">应用高级底材</button>
+                  </div>
+                </div>
+              </details>
+            </section>
+
+            <section class="card card-fill">
+              <div class="mode-switch-bar mode-switch-5" role="tablist" aria-label="Editor mode">
+                <button id="btnModeSpawn" type="button" role="tab" class="mode-btn" aria-selected="true" data-i18n="modeSpawn">刷装/替换</button>
+                <button id="btnModeAffix" type="button" role="tab" class="mode-btn" aria-selected="false" data-i18n="modeAffix">词条</button>
+                <button id="btnModeGems" type="button" role="tab" class="mode-btn" aria-selected="false" data-i18n="modeGems">宝石</button>
+                <button id="btnModeRunes" type="button" role="tab" class="mode-btn" aria-selected="false" data-i18n="modeRunes">符文</button>
+                <button id="btnModeForge" type="button" role="tab" class="mode-btn" aria-selected="false" data-i18n="modeForge">预设/锻造</button>
+              </div>
+
+              <!-- Spawner Pane -->
+              <div id="paneSpawn" class="sub-pane">
+                <div class="filter-row">
+                  <div class="search-wrap flex-1">
+                    <img class="search-icon" data-sprite="IconSearch" alt="" aria-hidden="true" />
+                    <input id="inputSpawnSearch" type="search" class="input input-search" data-i18n-placeholder="searchCatalog" placeholder="搜索物品名 / 英文 / 子标签..." />
+                  </div>
+                  <select id="selectSpawnCat" class="input input-sm"></select>
+                </div>
+                <div class="filter-row pc-class-filter-row">
+                  <select id="selectSpawnWeaponClass" class="input input-sm" aria-label="Weapon Class"></select>
+                  <select id="selectSpawnCharClass" class="input input-sm" aria-label="Character Class"></select>
+                </div>
+                <div id="spawnList" class="catalog-list" role="listbox" aria-label="Item catalog"></div>
+                <div class="catalog-more-row">
+                  <span id="spawnCountHint" class="hint mono">0</span>
+                  <button id="btnSpawnMore" type="button" class="btn btn-sm" hidden data-i18n="loadMore">加载更多</button>
+                </div>
+                <div class="spawn-options">
+                  <label class="inline-opt"><span data-i18n="qty">数量</span><input id="inputSpawnQty" type="number" min="1" max="9999" value="1" class="input input-xs mono" /></label>
+                  <label class="inline-opt"><input id="chkSpawnLvl" type="checkbox" /><span data-i18n="overrideLvl">指定等级</span><input id="inputSpawnLvl" type="number" min="1" max="34" value="34" class="input input-xs mono" /></label>
+                  <label class="inline-opt"><input id="chkSpawnRarity" type="checkbox" /><span data-i18n="overrideRarity">品质</span><select id="selectSpawnRarity" class="input input-xs"></select></label>
+                  <label class="inline-opt"><input id="chkTransformReset" type="checkbox" /><span data-i18n="resetAffixes">替换清空词条</span></label>
+                  <label class="inline-opt"><input id="chkTransformClearRunes" type="checkbox" checked /><span data-i18n="clearIncompatRunes">清理不兼容符文</span></label>
+                </div>
+                <div class="cap-note" id="pcTransformNote" data-i18n="transformNote">替换物品模板（非幻化，属性与重量会变化）</div>
+                <div class="spawn-actions">
+                  <button id="btnGiveItem" type="button" class="btn btn-primary flex-1" data-i18n="giveItem">刷入背包 (Grant)</button>
+                  <button id="btnTransformItem" type="button" class="btn btn-tonal-gold flex-1" data-i18n="transformItem">替换物品模板（非幻化）</button>
+                </div>
+              </div>
+
+              <!-- Affix Editor Pane -->
+              <div id="paneAffix" class="sub-pane" hidden>
+                <div class="affix-top-bar">
+                  <span id="affixSlotCount" class="hint mono">0 / 6</span>
+                  <label class="inline-opt"><input id="chkAutoUpgradeRarity" type="checkbox" checked /><span data-i18n="autoUpgrade">自动升蓝</span></label>
+                  <div class="header-btn-group">
+                    <button id="btnAffixMaxAll" type="button" class="btn btn-sm" data-i18n="maxAll">全满级</button>
+                    <button id="btnAffixClearAll" type="button" class="btn btn-sm" data-i18n="clearAll">清空</button>
+                    <button id="btnAffixApply" type="button" class="btn btn-sm btn-primary" data-i18n="applyAffixes">应用词条</button>
+                  </div>
+                </div>
+                <div class="facet-bar" id="facetBar">
+                  <span class="badge badge-gold" data-i18n="facet">刻面</span>
+                  <span id="facetName" class="flex-1 hint">—</span>
+                  <button id="btnFacetClear" type="button" class="btn btn-xs" data-i18n="clear">清除</button>
+                </div>
+                <div id="activeAffixList" class="active-affix-list"></div>
+                <div class="filter-row">
+                  <div class="search-wrap flex-1">
+                    <img class="search-icon" data-sprite="IconSearch" alt="" aria-hidden="true" />
+                    <input id="inputAffixSearch" type="search" class="input input-search" data-i18n-placeholder="searchAffix" placeholder="搜索词条名 / 内部名..." />
+                  </div>
+                  <select id="selectAffixType" class="input input-sm"></select>
+                </div>
+                <div id="affixCatalogList" class="catalog-list catalog-list-compact" role="listbox" aria-label="Affix catalog"></div>
+                <div class="catalog-more-row">
+                  <span id="affixCatalogCount" class="hint mono">0</span>
+                  <button id="btnAffixMore" type="button" class="btn btn-sm" hidden data-i18n="loadMore">加载更多</button>
+                </div>
+                <div class="spawn-actions">
+                  <button id="btnAffixAdd" type="button" class="btn btn-sm btn-tonal-gold flex-1" data-i18n="addAffix">添加到词条栏</button>
+                  <button id="btnAffixReplace" type="button" class="btn btn-sm flex-1" data-i18n="replaceAffix">替换选中槽位</button>
+                  <button id="btnAffixSetFacet" type="button" class="btn btn-sm" data-i18n="setFacet">设为刻面</button>
+                </div>
+              </div>
+
+              <!-- Gems Socketing Pane (Gear Forge 2.0 Parity) -->
+              <div id="paneGems" class="sub-pane" hidden>
+                <div class="affix-top-bar">
+                  <span id="pcGemSlotCount" class="hint mono">0 / 4</span>
+                  <div class="header-btn-group">
+                    <button id="btnPcGemsMaxAll" type="button" class="btn btn-sm" data-i18n="maxAll">全满级</button>
+                    <button id="btnPcGemsClearAll" type="button" class="btn btn-sm" data-i18n="clearAll">清空</button>
+                    <button id="btnPcGemsApply" type="button" class="btn btn-sm btn-primary" data-i18n="applyGems">应用宝石</button>
+                  </div>
+                </div>
+                <div id="pcActiveGemsList" class="active-affix-list"></div>
+                <div class="filter-row">
+                  <div class="search-wrap flex-1">
+                    <img class="search-icon" data-sprite="IconSearch" alt="" aria-hidden="true" />
+                    <input id="inputPcGemSearch" type="search" class="input input-search" data-i18n-placeholder="searchGem" placeholder="搜索 21 系宝石 / 效果..." />
+                  </div>
+                  <span id="pcGemCatalogCount" class="hint mono">0</span>
+                </div>
+                <div id="pcGemFamilyGrid" class="pc-gem-family-grid"></div>
+              </div>
+
+              <!-- Runes Editor Pane (Gear Forge 2.0 Parity) -->
+              <div id="paneRunes" class="sub-pane" hidden>
+                <div class="affix-top-bar">
+                  <span id="pcRuneSlotSummary" class="hint mono">0 / 8</span>
+                  <div class="header-btn-group">
+                    <button id="btnPcRunesUnlockAll" type="button" class="btn btn-sm" data-i18n="unlockAllSlots">全解锁</button>
+                    <button id="btnPcRunesClearAll" type="button" class="btn btn-sm" data-i18n="clearAll">清空</button>
+                    <button id="btnPcRunesApply" type="button" class="btn btn-sm btn-primary" data-i18n="applyRunes">应用符文</button>
+                  </div>
+                </div>
+                <div id="pcRuneHudNote" class="cap-note" hidden></div>
+                <div id="pcRuneSlotsList" class="active-affix-list"></div>
+                <div class="filter-row">
+                  <div class="search-wrap flex-1">
+                    <img class="search-icon" data-sprite="IconSearch" alt="" aria-hidden="true" />
+                    <input id="inputPcRuneSearch" type="search" class="input input-search" data-i18n-placeholder="searchRune" placeholder="搜索符文名 / 效果..." />
+                  </div>
+                  <span id="pcRuneCatalogCount" class="hint mono">0</span>
+                </div>
+                <div id="pcRuneCatalogList" class="catalog-list catalog-list-compact" role="listbox" aria-label="Rune catalog"></div>
+              </div>
+
+              <!-- God-Roll Forge & Build Presets Pane -->
+              <div id="paneForge" class="sub-pane" hidden>
+                <div class="forge-quick-box">
+                  <div class="forge-quick-head">
+                    <span class="forge-title"><img class="tiny-glyph" data-sprite="MapPinStar" alt="" aria-hidden="true" /><span data-i18n="secGodRoll">一键神装锻造</span></span>
+                    <span class="hint" data-i18n="forgeSub">将当前草稿词条以满级升华锻造至所选物品</span>
+                  </div>
+                  <div class="forge-opts-row">
+                    <label class="inline-opt"><span data-i18n="lblForgeLvl">等级</span><input id="inputForgeLvl" type="number" min="1" max="40" value="40" class="input input-xs mono" /></label>
+                    <span class="pc-lvl-chips pc-lvl-chips-inline" id="pcForgeLvlTierBtns" role="group" aria-label="Forge level presets">
+                      <button type="button" class="pc-lvl-chip" data-lvl="11">Lv11</button>
+                      <button type="button" class="pc-lvl-chip" data-lvl="19">Lv19</button>
+                      <button type="button" class="pc-lvl-chip" data-lvl="34">Lv34</button>
+                    </span>
+                    <label class="inline-opt"><span data-i18n="lblForgeRar">品质</span><select id="selectForgeRar" class="input input-xs"></select></label>
+                    <label class="inline-opt"><span data-i18n="lblForgeSlots">槽位</span><select id="selectForgeSlots" class="input input-xs"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select></label>
+                    <label class="inline-opt"><span data-i18n="lblForgeLinks">融合</span><select id="selectForgeLinks" class="input input-xs"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option></select></label>
+                  </div>
+                  <button id="btnForgeGodRoll" type="button" class="btn btn-primary" data-i18n="btnForgeGodRoll">锻造所选装备为极品 (God-Roll)</button>
+                </div>
+
+                <div class="presets-head">
+                  <span class="field-label" data-i18n="secPresets">配装预设模板</span>
+                  <div class="inline-controls">
+                    <button id="btnPresetSaveCurrent" type="button" class="btn btn-xs btn-tonal-gold" data-i18n="presetSave">存当前物品</button>
+                    <button id="btnPresetExport" type="button" class="btn btn-xs" data-i18n="presetExport">导出 JSON</button>
+                    <button id="btnPresetImport" type="button" class="btn btn-xs" data-i18n="presetImport">导入 JSON</button>
+                    <input id="inputPresetFile" type="file" accept=".json,application/json" hidden />
+                  </div>
+                </div>
+                <div id="presetsList" class="presets-list"></div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: UPDATES & COMPANION (SCHEME B) ==================== -->
+      <section id="panelUpdates" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnUpdates" hidden="until-found">
+        <div class="updates-b-topbar">
+          <div class="updates-b-titleblock">
+            <h2 class="updates-b-heading" data-i18n="secUpdatesMain">软件与汉化更新</h2>
+            <span id="updRouteSubtitle" class="updates-b-sub">自动检测更新通道</span>
+          </div>
+          <div class="updates-b-controls">
+            <div class="upd-seg-control" role="group" aria-label="下载渠道偏好">
+              <button type="button" class="upd-seg-btn" id="btnUpdSrcAuto" data-upd-source="auto" aria-pressed="true">自动</button>
+              <button type="button" class="upd-seg-btn" id="btnUpdSrcGithub" data-upd-source="github" aria-pressed="false">海外直连 (GitHub)</button>
+              <button type="button" class="upd-seg-btn" id="btnUpdSrcQuark" data-upd-source="quark" aria-pressed="false">国内网盘 (夸克)</button>
+            </div>
+            <button id="btnCheckUpdates" type="button" class="btn btn-sm" data-i18n="checkUpdates">重新检测</button>
+          </div>
+        </div>
+
+        <div class="updates-b-split">
+          <!-- Left Primary Stage: Updates -->
+          <div class="updates-b-stage">
+            <section class="upd-surface" aria-label="修改器本体更新">
+              <div class="upd-surface-head">
+                <div class="upd-surface-titles">
+                  <div class="upd-title-line">
+                    <h3 class="upd-item-title" data-i18n="secTrainerUpdate">修改器本体</h3>
+                    <span id="updTrainerVerDelta" class="upd-ver-delta tabular">v0.4.0-dev</span>
+                  </div>
+                  <div id="updTrainerPkgMeta" class="upd-pkg-meta tabular">NRFW_OpenBeta_Trainer.exe</div>
+                </div>
+                <div class="upd-surface-actions">
+                  <button id="btnApplyTrainer" type="button" class="btn btn-primary">更新并重启</button>
+                  <a id="linkQuarkTrainer" class="btn btn-primary" target="_blank" rel="noopener noreferrer" hidden>前往夸克网盘下载</a>
+                </div>
+              </div>
+              <p id="updTrainerDesc" class="upd-item-desc">检查 GitHub Release 官方安装包，校验 SHA-256 后自动关闭并重启为新版。</p>
+              <div id="updTrainerProgWrap" class="upd-prog-wrap" hidden>
+                <div class="upd-prog-head">
+                  <span id="updTrainerProgStage">正在准备...</span>
+                  <span id="updTrainerProgPct" class="tabular">0%</span>
+                </div>
+                <div class="upd-prog-track"><div id="updTrainerProgFill" class="upd-prog-fill"></div></div>
+              </div>
+              <div class="upd-surface-foot">
+                <span id="updTrainerSha" class="upd-sha-text tabular">SHA-256: 自动校验</span>
+                <a id="linkGithub" class="upd-foot-link" target="_blank" rel="noopener noreferrer">查看 GitHub Release 页面</a>
+              </div>
+              <span id="trainerVerBadge" class="sr-only">v0.4.0-dev</span>
+              <span id="updTrainerLocal" class="sr-only">—</span>
+              <span id="updTrainerRemote" class="sr-only">—</span>
+              <span id="updTrainerStatus" class="sr-only">—</span>
+            </section>
+
+            <section class="upd-surface" aria-label="nrfw_zh 汉化包更新">
+              <div class="upd-surface-head">
+                <div class="upd-surface-titles">
+                  <div class="upd-title-line">
+                    <h3 class="upd-item-title" data-i18n="secZhPatch">nrfw_zh 汉化包</h3>
+                    <span id="updZhVerDelta" class="upd-ver-delta tabular">—</span>
+                  </div>
+                  <div id="updZhPkgMeta" class="upd-pkg-meta tabular">runtime_patch_delta.json</div>
+                </div>
+                <div class="upd-surface-actions">
+                  <button id="btnApplyZh" type="button" class="btn btn-primary">立即热更新</button>
+                  <a id="linkQuarkZh" class="btn btn-primary" target="_blank" rel="noopener noreferrer" hidden>前往夸克网盘下载</a>
+                  <button id="btnHotReload" type="button" class="btn btn-link upd-sub-action" data-i18n="hotReload">F9 热重载</button>
+                </div>
+              </div>
+              <p id="updZhDesc" class="upd-item-desc">仅词库 JSON 更新支持游戏中直接热重载；含核心 version.dll 更新会提示先关闭游戏。</p>
+              <div id="updZhProgWrap" class="upd-prog-wrap" hidden>
+                <div class="upd-prog-head">
+                  <span id="updZhProgStage">正在准备...</span>
+                  <span id="updZhProgPct" class="tabular">0%</span>
+                </div>
+                <div class="upd-prog-track"><div id="updZhProgFill" class="upd-prog-fill"></div></div>
+              </div>
+              <div class="upd-surface-foot">
+                <span id="updZhSha" class="upd-sha-text tabular">汉化包状态检测中</span>
+                <a id="linkGithubZh" class="upd-foot-link" href="https://github.com/Venompool888/nrfw-zh/releases/latest" target="_blank" rel="noopener noreferrer">汉化发布说明</a>
+              </div>
+              <span id="zhPatchBadge" class="sr-only">—</span>
+              <span id="updZhLocal" class="sr-only">—</span>
+              <span id="updZhRemote" class="sr-only">—</span>
+              <span id="updZhStatus" class="sr-only">—</span>
+            </section>
+          </div>
+
+          <!-- Right Quiet Utility Rail -->
+          <aside class="updates-b-rail" aria-label="游戏目录与辅助工具">
+            <div class="upd-rail-sec">
+              <h3 class="upd-rail-title" data-i18n="gameDir">游戏根目录</h3>
+              <input id="inputGameDir" type="text" class="upd-dir-input tabular" placeholder="自动检测 Steam 游戏目录" aria-label="游戏根目录路径" />
+              <div class="btn-row">
+                <button id="btnSaveGameDir" type="button" class="btn btn-sm">保存目录</button>
+                <button id="btnAutoGameDir" type="button" class="btn btn-sm">自动检测</button>
+              </div>
+              <span id="updGameDir" class="sr-only">—</span>
+            </div>
+
+            <div class="upd-rail-sec">
+              <div class="upd-rail-head">
+                <h3 class="upd-rail-title" data-i18n="secLanInfo">LAN 连接与安全</h3>
+                <span id="lanTransportBadge" class="badge badge-muted">—</span>
+              </div>
+              <div class="kv-list">
+                <div class="kv-row"><span data-i18n="hostName">主机名</span><strong id="infoHost" class="mono">—</strong></div>
+                <div class="kv-row"><span data-i18n="port">动态端口</span><strong id="infoPort" class="mono">—</strong></div>
+                <div class="kv-row"><span data-i18n="mdnsService">mDNS 服务</span><span id="infoMdns" class="mono truncate">—</span></div>
+                <div class="kv-row"><span data-i18n="pinAuth">PIN 验证</span><span id="infoPinState">—</span></div>
+                <div id="updAttachDiagRow" class="kv-row kv-row-diag" hidden><span data-i18n="attachDiag">进程附加诊断</span><span id="infoAttachDiag" class="mono">—</span></div>
+              </div>
+              <div class="endpoint-section">
+                <div class="field-label-sm" data-i18n="lanEndpoints">局域网 / VPN 地址</div>
+                <div id="infoEndpoints" class="endpoint-list"></div>
+              </div>
+              <div class="btn-row">
+                <button id="btnOpenPinFromUpdates" type="button" class="btn btn-sm" data-i18n="configPin">设置 / 清除 PIN</button>
+                <button id="btnReconnect" type="button" class="btn btn-sm" data-i18n="reconnect">重新连接</button>
+                <button id="btnExportDiagLog" type="button" class="btn btn-sm btn-tonal-gold" data-i18n="exportLog">导出诊断日志</button>
+              </div>
+            </div>
+
+            <div class="upd-rail-sec">
+              <div class="upd-rail-head">
+                <h3 class="upd-rail-title" data-i18n="secCaps">引擎能力与音效</h3>
+                <span id="spriteCountBadge" class="badge badge-gold mono">124 sprites</span>
+              </div>
+              <div id="capsMatrix" class="caps-matrix"></div>
+              <div class="sfx-settings-row">
+                <span class="hint" data-i18n="sfxHint">官方采样音效与合成回退</span>
+                <button id="btnSfxUpdates" type="button" class="btn btn-sm btn-tonal-gold" data-i18n="sfxToggleBtn">切换音效</button>
+              </div>
+            </div>
+
+            <div class="upd-rail-sec">
+              <p id="copyrightText" class="copyright-body"></p>
+              <p id="freewareText2" class="copyright-highlight"></p>
+              <div class="btn-row">
+                <a id="linkGithub2" class="btn btn-sm btn-link" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+                <a id="linkQuark2" class="btn btn-sm btn-link" target="_blank" rel="noopener noreferrer" data-i18n="quarkTrainer">官方夸克网盘</a>
+                <a href="https://qfile.qq.com/q/HEeMhTzJOW" class="btn btn-sm btn-link" target="_blank" rel="noopener noreferrer" data-i18n="qqFile">QQ 闪传（汉化包 + 修改器）</a>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <dialog id="dllUpdateDialog" closedby="any" aria-labelledby="dllDlgTitle">
+          <div class="dll-dlg-inner">
+            <h2 id="dllDlgTitle" class="dll-dlg-title">更新核心文件 version.dll</h2>
+            <p id="dllDlgDesc" class="dll-dlg-desc">本次汉化更新包含核心注入模块 version.dll。请先关闭《恶意不息》，再点击「继续更新」完成替换。</p>
+            <div id="dllDlgStatusRow" class="dll-dlg-status">
+              <span id="dllDlgDot" class="dll-dlg-dot"></span>
+              <span id="dllDlgStatusText">检测到游戏正在运行 (NoRestForTheWicked.exe)</span>
+            </div>
+            <div id="dllDlgProgWrap" class="upd-prog-wrap" hidden>
+              <div class="upd-prog-head">
+                <span id="dllDlgProgStage">正在更新...</span>
+                <span id="dllDlgProgPct" class="tabular">0%</span>
+              </div>
+              <div class="upd-prog-track"><div id="dllDlgProgFill" class="upd-prog-fill"></div></div>
+            </div>
+            <div class="dll-dlg-actions">
+              <button id="btnDllDlgCancel" type="button" class="btn btn-sm" autofocus>取消</button>
+              <button id="btnDllDlgContinue" type="button" class="btn btn-primary" disabled>请先关闭游戏</button>
+            </div>
+          </div>
+        </dialog>
+      </section>
+    </main>
+
+    <!-- Footer Stamp -->
+    <footer class="app-footer">
+      <div class="wicked-divider subtle" id="footerDivider" aria-hidden="true"></div>
+      <div class="footer-content">
+        <span id="footerStamp" class="footer-stamp"></span>
+        <span id="lastActionStatus" class="footer-action-status" role="status" aria-live="polite"></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Ctrl+K Command Palette Modal -->
+  <dialog id="cmdPalette" class="cmd-dialog" closedby="any" aria-label="Command palette">
+    <div class="cmd-shell">
+      <div class="cmd-input-row">
+        <img class="cmd-input-icon" data-sprite="IconSearch" alt="" aria-hidden="true" />
+        <input id="cmdInput" type="text" class="cmd-input" autocomplete="off" spellcheck="false" data-i18n-placeholder="cmdPlaceholder" placeholder="输入功能、低语、芬利点位、天气、预设或开关…" />
+        <button id="btnCmdClear" type="button" class="btn btn-xs" aria-label="Close">Esc</button>
+      </div>
+      <img class="cmd-ornament" data-sprite="WhisperToastOrnament" alt="" aria-hidden="true" />
+      <div id="cmdResults" class="cmd-results" role="listbox"></div>
+      <div class="cmd-footer">
+        <span data-i18n="cmdHintNav">↑↓ 选择</span>
+        <span data-i18n="cmdHintExec">↵ 执行</span>
+        <span data-i18n="cmdHintEsc">Esc 关闭</span>
+        <span class="cmd-footer-spacer"></span>
+        <span>Ctrl+1..5 · Ctrl+K</span>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- PIN Unlock Modal Dialog -->
+  <dialog id="pinDialog" class="modal-dialog" closedby="any" aria-labelledby="pinDialogTitle">
+    <form id="pinForm" method="dialog" class="modal-form">
+      <div class="modal-header">
+        <h1 id="pinDialogTitle" class="modal-title" data-i18n="pinDialogTitle">输入访问 PIN</h1>
+        <button type="button" id="btnPinCancelX" class="btn btn-xs" aria-label="Close">
+          <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p id="pinDialogDesc" class="hint" data-i18n="pinDialogDesc">请输入电脑端修改器显示的 4–8 位 LAN 访问 PIN（若电脑端未设置 PIN 可留空）。</p>
+      <input id="inputPin" type="password" inputmode="numeric" autocomplete="off" maxlength="16" class="input input-pin mono" placeholder="PIN" autofocus />
+      <p id="pinError" class="pin-error" hidden></p>
+      <div class="modal-actions">
+        <button type="button" id="btnPinClear" class="btn btn-sm" data-i18n="clearPin">清除 PIN</button>
+        <div class="modal-actions-right">
+          <button type="button" id="btnPinCancel" class="btn btn-sm" data-i18n="cancel">取消</button>
+          <button type="submit" id="btnPinSubmit" class="btn btn-sm btn-primary" data-i18n="unlock">解锁连接</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Risk Mode Confirmation Modal Dialog -->
+  <dialog id="riskConfirmDialog" class="modal-dialog risk-confirm-dialog" aria-labelledby="riskConfirmTitle">
+    <form id="riskConfirmForm" method="dialog" class="modal-form">
+      <div class="modal-header">
+        <h1 id="riskConfirmTitle" class="modal-title risk-title" data-i18n="riskConfirmTitle">启用风险模式？</h1>
+      </div>
+      <p id="riskConfirmDesc" class="hint" data-i18n="riskConfirmDesc">风险模式会放宽联机或未确认会话的写入限制。在 37072 和 37081 中，F7 仍限本地单人王国。启用后可能导致联机不同步、回滚、掉线、崩溃或存档异常，风险由玩家自行承担。重启修改器后恢复默认。</p>
+      <div class="modal-actions">
+        <span></span>
+        <div class="modal-actions-right">
+          <button type="submit" value="cancel" id="btnRiskCancel" class="btn btn-sm" autofocus data-i18n="cancel">取消</button>
+          <button type="submit" value="confirm" id="btnRiskConfirm" class="btn btn-sm btn-risk-confirm" data-i18n="riskConfirmBtn">风险自负并启用</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../shared/sfx.js"></script>
+  <script type="module" src="./pc.js"></script>
+</body>
+</html>

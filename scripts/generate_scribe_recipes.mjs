@@ -1,0 +1,146 @@
+// ============================================================================
+// Copyright (c) 2026 MoonKnight (Venompool888 / venompool). All Rights Reserved.
+// NON-COMMERCIAL ATTRIBUTION LICENSE — 100% FREE / NOT FOR SALE.
+// Official channels: https://github.com/Venompool888/nrfw-openbeta-trainer
+//                    https://pan.quark.cn/s/f2975fac53da
+// Free non-commercial sharing & derivative works are permitted ONLY if 100%
+// free with full MoonKnight / Venompool888 attribution preserved. Commercial
+// use, monetization, resale, paid bundling, or removing author attribution
+// (manually or via automated/AI tools) is strictly prohibited.
+// See LICENSE and NOTICE in the repository root.
+// ============================================================================
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadSnapshot, steamBuild, gameBuild } from './quantum_snapshot.mjs';
+import { resolveOpenBetaRoot } from './resolve_paths.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const trainerRoot = path.resolve(__dirname, '..');
+
+function resolveOpenBetaDir() {
+  const idx = process.argv.indexOf('--open-beta-dir');
+  if (idx >= 0) {
+    const cliVal = process.argv[idx + 1];
+    if (!cliVal) {
+      throw new Error('Missing path value for --open-beta-dir');
+    }
+    return path.resolve(cliVal);
+  }
+  if (process.env.NRFW_OPEN_BETA_DIR) {
+    return path.resolve(process.env.NRFW_OPEN_BETA_DIR);
+  }
+  return resolveOpenBetaRoot(
+    trainerRoot,
+    path.join('experimental', 'quantum', 'parser.mjs')
+  );
+}
+
+function compareSignedInt64Str(a, b) {
+  const ba = BigInt(a);
+  const bb = BigInt(b);
+  return ba < bb ? -1 : ba > bb ? 1 : 0;
+}
+
+const openBetaRoot = resolveOpenBetaDir();
+const snapshot = await loadSnapshot(openBetaRoot);
+const catalogCppPath = path.join(trainerRoot, 'src', 'item_catalog.cpp');
+const outHeaderPath = path.join(trainerRoot, 'src', 'scribe_recipe_catalog.hpp');
+
+const catalogGuids = new Set();
+if (fs.existsSync(catalogCppPath)) {
+  const catText = fs.readFileSync(catalogCppPath, 'utf8');
+  for (const m of catText.matchAll(/\{\s*(-?\d+)LL,\s*ItemCat::\w+,/g)) {
+    catalogGuids.add(m[1]);
+  }
+}
+
+let totalHeroItems = 0;
+let totalCraftable = 0;
+let excludedUnique = 0;
+let excludedFilter57 = 0;
+if (!catalogGuids.size) throw new Error('Empty item catalog');
+const guids = [];
+const stationBreakdown = new Map();
+
+// Matches Build 27503322 (BuildID 36823) GameAssembly.dll rules verbatim:
+// 1. Quantum.InventoryAPI::IsCraftableForRecipeLearning (RVA 0x014CD5C4):
+//      itemData != null && CraftingIngredients (+0xD0).Length > 0 && CraftingStations (+0xE8) != 0
+// 2. Moon.Forsaken.LearnedRecipes.ResearchRecipesItemsElement::EnsureGlobalIndexBuilt (RVA 0x0495ED7C):
+//      !UniqueItemConfig.IsUnique (+0xB0 == 0) && FilterType (+0x100) != 57 (0x39)
+for (const r of snapshot.assets.values()) {
+  if (!r.item) continue;
+  const f = snapshot.read(r.guid).fields;
+  if (!f || !('CraftingIngredients' in f) || !('CraftingStations' in f)) continue;
+  totalHeroItems++;
+
+  const ing = Array.isArray(f.CraftingIngredients) ? f.CraftingIngredients : [];
+  const stations = Number(f.CraftingStations) || 0;
+  if (ing.length === 0 || stations === 0) continue;
+  totalCraftable++;
+
+  if (f.UniqueItemConfig && f.UniqueItemConfig.IsUnique) {
+    excludedUnique++;
+    continue;
+  }
+  if (Number(f.FilterType ?? -1) === 57) {
+    excludedFilter57++;
+    continue;
+  }
+  if (!catalogGuids.has(r.guid)) throw new Error(`Craftable GUID ${r.guid} missing from item catalog`);
+  guids.push(r.guid);
+  stationBreakdown.set(stations, (stationBreakdown.get(stations) || 0) + 1);
+}
+
+guids.sort(compareSignedInt64Str);
+
+const lines = [];
+lines.push('// ============================================================================');
+lines.push('// Copyright (c) 2026 MoonKnight (Venompool888 / venompool). All Rights Reserved.');
+lines.push('// NON-COMMERCIAL ATTRIBUTION LICENSE — 100% FREE / NOT FOR SALE.');
+lines.push('// Official channels: https://github.com/Venompool888/nrfw-openbeta-trainer');
+lines.push('//                    https://pan.quark.cn/s/f2975fac53da');
+lines.push('// Free non-commercial sharing & derivative works are permitted ONLY if 100%');
+lines.push('// free with full MoonKnight / Venompool888 attribution preserved. Commercial');
+lines.push('// use, monetization, resale, paid bundling, or removing author attribution');
+lines.push('// (manually or via automated/AI tools) is strictly prohibited.');
+lines.push('// See LICENSE and NOTICE in the repository root.');
+lines.push('// ============================================================================');
+lines.push('#pragma once');
+lines.push('');
+lines.push('#include "moonknight_venompool_provenance.hpp"');
+lines.push('');
+lines.push(`// Auto-generated by scripts/generate_scribe_recipes.mjs from Build ${steamBuild} (${gameBuild}) beta.raw.`);
+lines.push('// Do NOT edit manually. Re-run: node scripts/generate_scribe_recipes.mjs');
+lines.push('//');
+lines.push('// Eligibility rules originally verified on Build 27503322 / 36823:');
+lines.push('//   - Quantum.InventoryAPI::IsCraftableForRecipeLearning (RVA 0x014CD5C4):');
+lines.push('//       CraftingIngredients (+0xD0).Length > 0 && CraftingStations (+0xE8) != 0');
+lines.push('//   - ResearchRecipesItemsElement::EnsureGlobalIndexBuilt (RVA 0x0495ED7C):');
+lines.push('//       !UniqueItemConfig.IsUnique (+0xB0 == 0) && FilterType (+0x100) != 57 (0x39)');
+lines.push(`// Stats: ${totalHeroItems} HeroItemData, ${totalCraftable} IsCraftableForRecipeLearning, ${excludedUnique} Unique excluded, ${excludedFilter57} FilterType=57 excluded -> ${guids.length} Scribe Table recipe GUIDs.`);
+lines.push('');
+lines.push('#include <cstddef>');
+lines.push('#include <cstdint>');
+lines.push('');
+lines.push('namespace nrfw {');
+lines.push('');
+lines.push(`inline constexpr size_t kScribeRecipeCount = ${guids.length};`);
+lines.push('');
+lines.push('// Sorted ascending signed int64 AssetRef<HeroItemData> GUIDs (for binary_search).');
+lines.push(`inline constexpr int64_t kScribeRecipeGuids[${guids.length}] = {`);
+for (let i = 0; i < guids.length; i += 4) {
+  const chunk = guids.slice(i, i + 4).map((g) => `${g}LL`).join(', ');
+  const suffix = (i + 4 < guids.length) ? ',' : '';
+  lines.push(`    ${chunk}${suffix}`);
+}
+lines.push('};');
+lines.push('');
+lines.push('} // namespace nrfw');
+lines.push('');
+
+fs.writeFileSync(outHeaderPath, lines.join('\n'), 'utf8');
+console.log(`[generate_scribe_recipes] Wrote ${guids.length} GUIDs to src/scribe_recipe_catalog.hpp`);
+console.log(`  HeroItemData: ${totalHeroItems}, IsCraftableForRecipeLearning: ${totalCraftable}, excludedUnique: ${excludedUnique}, excludedFilter57: ${excludedFilter57}`);
+console.log(`  Station breakdown:`, [...stationBreakdown.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `0x${k.toString(16)}=${v}`).join(', '));
